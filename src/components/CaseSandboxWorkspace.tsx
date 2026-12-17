@@ -112,7 +112,7 @@ export function CaseSandboxWorkspace() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {CAPSTONE_PROJECTS.map((item) => {
             const doneCount = (state.completedCaseGates[item.id] ?? []).length;
             const active = item.id === project.id;
@@ -121,41 +121,41 @@ export function CaseSandboxWorkspace() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectProject(item.id)}
-                className={`text-left rounded-lg border overflow-hidden transition-colors grid grid-cols-1 sm:grid-cols-[180px_1fr] bg-white cursor-pointer ${
+                className={`text-left rounded-lg border overflow-hidden transition-colors flex flex-col justify-between bg-white cursor-pointer ${
                   active
                     ? 'border-[#1E3A8A] ring-1 ring-[#1E3A8A]/20'
                     : 'border-[#E2E8F0] hover:border-[#94A3B8]'
                 }`}
               >
-                <div className="relative bg-[#0F172A] min-h-[120px] sm:min-h-full overflow-hidden">
-                  {!imgErrors[item.id] ? (
-                    <img
-                      src={item.coverImage}
-                      alt={item.coverAlt}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgErrors((p) => ({ ...p, [item.id]: true }))}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#0F172A] to-[#1E3A8A]" />
-                  )}
-                  <div className="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-[#0F172A]/80 text-[10px] font-mono text-[#7DD3FC]">
-                    {item.code}
-                  </div>
-                </div>
-                <div className="p-4 flex flex-col justify-between gap-2.5">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                      <span className="text-[#0284C7] font-semibold">{item.industry}</span>
-                      <span className="text-[#64748B] tabular-nums">
+                <div>
+                  <div className="relative aspect-[16/9] bg-[#0F172A] overflow-hidden">
+                    {!imgErrors[item.id] ? (
+                      <img
+                        src={item.coverImage}
+                        alt={item.coverAlt}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgErrors((p) => ({ ...p, [item.id]: true }))}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#0F172A] to-[#1E3A8A]" />
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 px-3 py-1.5 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/60 to-transparent flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-[#7DD3FC]">{item.code}</span>
+                      <span className="text-white/90 tabular-nums">
                         {doneCount}/{item.gates.length} 关口
                       </span>
                     </div>
-                    <h2 className="text-sm font-bold text-[#0F172A]">{item.title}</h2>
+                  </div>
+                  <div className="p-4 space-y-1.5">
+                    <div className="text-[11px] font-medium text-[#0284C7]">{item.industry}</div>
+                    <h2 className="text-sm font-bold text-[#0F172A] leading-snug">{item.title}</h2>
                     <p className="text-xs text-[#64748B] line-clamp-2 leading-relaxed">
                       {item.targetSummary}
                     </p>
                   </div>
+                </div>
+                <div className="px-4 pb-4">
                   <div className="h-1.5 bg-[#F1F5F9] rounded-sm overflow-hidden">
                     <div
                       className={`h-full transition-all ${doneCount === item.gates.length ? 'bg-[#059669]' : 'bg-[#1E3A8A]'}`}

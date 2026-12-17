@@ -781,4 +781,367 @@ export const CAPSTONE_PROJECTS: CapstoneProject[] = [
       },
     ],
   },
+  {
+    id: 'hospital_imaging_tat',
+    code: 'BB-CASE-03',
+    beltTag: '黑带实战 · 服务业与医疗流程',
+    industry: '三甲医院急诊卒中中心 · MRI 影像报告周转',
+    title: '急诊 MRI 报告周转周期（TAT）服务六西格玛项目',
+    subtitle: '打破服务业右偏长尾瓶颈：贯通 SERVQUAL 差距诊断、分级一致性 Kappa、Box-Cox 非正态能力、并行分诊与 I-MR 闭环',
+    coverImage: '/src/assets/images/case_hospital_service_1797490063526.jpg',
+    coverAlt: '现代化三甲医院急诊影像控制室与多屏诊断工作站',
+    baselineKpis: {
+      primaryLabel: '急诊报告中位 TAT / P90',
+      primaryValue: '64 min · P90 118 min',
+      defectLabel: '超时率（>45 min 红线）',
+      defectValue: '34.2%（1.9σ）',
+      financeLabel: '已审计年化硬收益',
+      financeValue: '¥0 万 / 年',
+      statusNote: '卒中黄金溶栓窗口延迟 + 急诊留观床位周转受阻（设备日均有效扫描仅 61%）',
+    },
+    targetSummary: '目标：超时率 < 5.0% · P90 ≤ 42 min · 急诊 MRI 日产能 +28% · 年化硬收益 ¥186 万',
+    gates: [
+      {
+        id: 'hosp_d',
+        phase: 'Define',
+        phaseCode: 'D',
+        phaseLabel: '界定阶段',
+        gateTitle: 'SERVQUAL 差距诊断与服务 CTQ 界定',
+        deliverableTitle: '急诊科医患 SERVQUAL 调研与近 90 天 1,840 例 MRI 周转基线',
+        brief:
+          '医院急诊部投诉“MRI 报告出得太慢，耽误卒中黄金溶栓时间”。放射科主任认为“3.0T 磁共振扫描物理时间没法再压，唯一出路是花 1,800 万新买一台设备”。你在 D 阶段采集了 SERVQUAL 五维度打分与全流程时间切分数据。',
+        dataTable: {
+          caption: '急诊 MRI 报告周转（开单 → 签发报告）现状分解与 SERVQUAL 差距',
+          headers: ['流程环节 / SERVQUAL 维度', '实测均值 / 得分', 'P90 长尾 / 期望值', '占比 / 差距诊断'],
+          rows: [
+            ['1. 预约登记与禁忌症筛查等待', '24.6 min', '52.0 min', '非增值等待占比 38%'],
+            ['2. 实际 MRI 扫描成像时间 (VA)', '14.2 min', '17.5 min', '纯增值时间仅占 22%'],
+            ['3. 影像归档排队与医生写报告', '25.2 min', '48.5 min', '批处理积压占比 40%'],
+            ['SERVQUAL 响应性 (Responsiveness)', '实测 3.1 / 5.0', '期望 4.8 / 5.0', '差距5 = -1.7（最大痛点）'],
+          ],
+        },
+        decisionPrompt: '基于上述服务流程切分与 SERVQUAL 数据，你在 D 阶段关口评审中应如何确立项目焦点？',
+        options: [
+          {
+            key: 'A',
+            title: '支持新购 1,800 万 MRI 设备，把物理扫描速度作为唯一突破口',
+            detail: '设备硬件提速最直接，可以一劳永逸解决排队问题。',
+            mbbFeedback:
+              '【Champion 驳回】严重误判瓶颈！数据清楚显示纯扫描增值时间（VA）仅 14.2 分钟（占 22%），高达 78% 的时间耗散在登记筛查等待与报告批处理排队上，买新机器根本消除不了流程浪费！',
+          },
+          {
+            key: 'B',
+            title: '锁定服务 CTQ 为“急诊开单至报告签发 TAT ≤ 45 min”，聚焦消除 78% 非增值等待与响应性差距5',
+            detail: '将高危卒中/胸痛与普通急诊分流边界写入章程，冻结盲目设备采购。',
+            mbbFeedback:
+              '【关口签核通过】典范级服务业六西格玛界定！精准识别出 SERVQUAL 差距5 中最大的“响应性”缺口，并将 78% 非增值等待（前段筛查排队 + 后段报告积压）锁定为攻坚靶心。',
+          },
+          {
+            key: 'C',
+            title: '把平均 TAT 64 分钟作为唯一考核指标，忽略 P90 长尾 118 分钟',
+            detail: '均值下降就代表整体医疗服务效率提升。',
+            mbbFeedback:
+              '【MBB 驳回】服务业时间分布严重右偏（长尾）！病人投诉和医疗纠纷往往发生在 P90/P95 极端等待区间，只看均值会掩盖大量超时高危病例。',
+          },
+          {
+            key: 'D',
+            title: '将项目范围扩大至全院门诊 CT、超声、核医学科所有影像检查',
+            detail: '同步整改所有影像科室可提升医院综合排名。',
+            mbbFeedback:
+              '【MBB 驳回】典型范围蔓延（Scope Creep）。先聚焦急诊 MRI 高危通道跑通方法论并闭环验证，再向 CT 与门诊推广复制。',
+          },
+        ],
+        correctKey: 'B',
+        takeaway: '服务业六西格玛的突破口往往不在“硬件增值环节”，而在占总周期 70%–85% 的排队、信息传递与批处理等待。',
+        kpisAfterPass: {
+          primaryLabel: '急诊报告中位 TAT / P90',
+          primaryValue: '64 min · P90 118 min（锁定）',
+          defectLabel: '超时率（>45 min 红线）',
+          defectValue: '34.2%（基线审计）',
+          financeLabel: '已审计年化硬收益',
+          financeValue: '规避 ¥1,800万盲目采购',
+          statusNote: 'D 关口签核完成：锁定 78% 非增值等待，聚焦急诊 MRI 45 分钟红线',
+        },
+        linkedTopicId: 'ch5_service_servqual',
+        linkedLab: {
+          labId: 'lean_toolkit',
+          presetId: 'littles_law',
+          label: '在精益计算箱验证利特尔法则与等待周期',
+        },
+      },
+      {
+        id: 'hosp_m',
+        phase: 'Measure',
+        phaseCode: 'M',
+        phaseLabel: '测量阶段',
+        gateTitle: '急诊优先分级计数型 MSA（Fleiss Kappa）与数据完整性审计',
+        deliverableTitle: '4 名分诊护士/值班技师 × 60 份急诊申请单优先分级一致性评估',
+        brief:
+          '团队在 M 阶段抽检发现，急诊申请单的“危急（一级）/ 紧急（二级）/ 普通急诊（三级）”分级全凭个人经验，导致大量普通急诊插队占用了卒中危急通道，且 HIS 系统时间节点存在手工补录现象。',
+        dataTable: {
+          caption: 'Minitab Attribute Agreement Analysis（4 名分诊员 vs 主任医师黄金标准）',
+          headers: ['评估指标', '实测值', 'AIAG / 临床门槛', '诊断结论'],
+          rows: [
+            ['分诊员自身重复性 Kappa', '0.78', '≥ 0.75', '个人习惯尚稳'],
+            ['分诊员间一致性 Fleiss Kappa', '0.46', '≥ 0.75', '跨班次标准严重分裂'],
+            ['全员 vs 临床黄金标准 Kappa', '0.42', '≥ 0.75', '大量普通急诊被误标为一级危急'],
+            ['一级危急误标率（假阳性插队）', '29.5%', '< 5%', '虚假插队挤爆绿色通道'],
+          ],
+        },
+        decisionPrompt: '面对分诊员间 Kappa = 0.46 且 29.5% 普通申请单被误标为一级危急，M 阶段应优先采取什么行动？',
+        options: [
+          {
+            key: 'A',
+            title: 'Kappa 是制造业零件检验工具，医疗服务主观性强，直接跳过 MSA 进入分析阶段',
+            detail: '医生和护士的临床判断本就有差异，强求一致性不现实。',
+            mbbFeedback:
+              '【MBB 驳回】极其危险的误区！正因为服务业依赖人工判断，计数型 MSA（Kappa）才更关键。近三成虚假插队本身就是打乱排程的最大噪声源！',
+          },
+          {
+            key: 'B',
+            title: '制定明确的操作性定义（危急症状清单），在电子医嘱系统嵌入结构化强制勾选规则并复测至 Kappa ≥ 0.85，同时启用扫码自动采集时间戳',
+            detail: '将模糊口头分级变为客观结构化标准，并用系统自动戳记取代手工补录。',
+            mbbFeedback:
+              '【关口签核通过】精准治理服务业测量系统！固化危急分级操作性定义并上线医嘱结构化勾选后，复测全员 vs 黄金标准 Kappa 跃升至 0.89，虚假一级插队直降为 3.1%，P90 等待时间当即先降了 22 分钟！',
+          },
+          {
+            key: 'C',
+            title: '取消优先分级制度，所有急诊病人严格按先来后到排队扫描',
+            detail: '先来后到最公平，完全不需要做分级判断。',
+            mbbFeedback:
+              '【Champion 驳回】违背临床急救伦理！急性脑卒中每延误 1 分钟损失约 190 万个神经元，绝不可与普通扭伤混排。',
+          },
+          {
+            key: 'D',
+            title: '把分诊员扣绩效罚款，要求他们自行背诵分级口诀',
+            detail: '奖惩机制能立刻提升准确性。',
+            mbbFeedback:
+              '【MBB 驳回】系统没有清晰的操作性定义与防错规则，单纯罚款只会引发推诿与防御性全部标“危急”的逆向激励。',
+          },
+        ],
+        correctKey: 'B',
+        takeaway: '服务业测量系统的核心杀手是“缺乏操作性定义”和“手工补录时间戳”：必须先用结构化标准拉高 Kappa，再信任流程数据。',
+        kpisAfterPass: {
+          primaryLabel: '急诊报告中位 TAT / P90',
+          primaryValue: '55 min · P90 96 min',
+          defectLabel: '超时率（>45 min 红线）',
+          defectValue: '24.8%（-9.4%）',
+          financeLabel: '已审计年化硬收益',
+          financeValue: '¥36 万 / 年（快赢）',
+          statusNote: 'M 关口签核完成：分诊 Kappa 0.42 → 0.89，HIS 自动采集精准时间戳',
+        },
+        linkedTopicId: 'ch5_msa_attribute',
+        linkedLab: {
+          labId: 'msa',
+          presetId: 'kappa',
+          label: '在 MSA 实验室演练多评价员 Kappa 一致性',
+        },
+      },
+      {
+        id: 'hosp_a',
+        phase: 'Analyze',
+        phaseCode: 'A',
+        phaseLabel: '分析阶段',
+        gateTitle: '非正态右偏分布 Box-Cox 能力评估与关键根因验证',
+        deliverableTitle: 'TAT 正态性检验（AD 检验）及 3 项候选根因的非参数/回归验证表',
+        brief:
+          '采集到干净的自动时间戳数据后，Minitab 显示急诊 TAT 呈强烈右偏分布（Anderson-Darling P < 0.005，偏度 = +1.84）。一名绿带成员直接套用正态公式算出 Ppk = 0.28 并提出直接用双样本 t 检验对比白班/夜班，同时数据暴露出三大显著延迟源。',
+        dataTable: {
+          caption: 'A 阶段 TAT 分布检验与分层根因验证摘要（USL = 45 min，单边上规格）',
+          headers: ['分析检验项', '统计量 / P 值', '实测影响幅度', '工程解读'],
+          rows: [
+            ['Anderson-Darling 正态性检验', 'AD = 14.82, P < 0.005', '显著右偏（需 Box-Cox λ=0.18）', '不可直接套用正态 Ppk 公式'],
+            ['金属植入物禁忌症二次折返', 'Chi-Square P = 0.000', '发生率 19%，单次额外延误 +31 min', '急诊室未初筛，推到机房门口才返工'],
+            ['阅片医生“攒够 8 份批量写报告”', 'Mann-Whitney P = 0.000', '单份报告净写 4.5 min，攒批排队 +24 min', '批处理导致利特尔法则 WIP 暴增'],
+            ['白班 vs 夜班扫描设备物理速度', 'Mann-Whitney P = 0.614', '中位差仅 0.4 min（不显著）', '推翻“夜班技师手慢”的主观臆断'],
+          ],
+        },
+        decisionPrompt: '针对严重右偏的非正态周期数据与验证表，A 阶段最严谨的统计与根因决策是？',
+        options: [
+          {
+            key: 'A',
+            title: '把所有超过 90 分钟的右偏长尾病例当“异常离群点”删掉，使数据变成正态后再算 Cpk',
+            detail: '删除极端值可以让分布更干净，方便套用标准公式。',
+            mbbFeedback:
+              '【MBB 严厉驳回】学术造假级大忌！超过 90 分钟的病例恰恰是金属禁忌症折返与攒批积压的真实临床痛点，删掉长尾就是掩耳盗铃！',
+          },
+          {
+            key: 'B',
+            title: '用 Box-Cox 转换（或对数正态/非参数百分位法）准确评估单边上规格能力，并用 Mann-Whitney 锁定两大真因：前置禁忌症折返与后置阅片攒批',
+            detail: '同时依据 P = 0.614 正式排除“夜班技师手慢”伪假设，避免错误归因。',
+            mbbFeedback:
+              '【关口签核通过】统计功底扎实！既遵守了非正态数据（AD P<0.005）严禁硬套正态 Ppk 的铁律，又通过假设检验一举锁定了占比超 82% 延误方差的两大关键少数（Vital Few）真因。',
+          },
+          {
+            key: 'C',
+            title: '忽略 AD 检验 P < 0.005，继续用普通双样本 t 检验与正态 Ppk 汇报以节省解释成本',
+            detail: '中心极限定理保证了任何数据都可以直接用正态 Ppk。',
+            mbbFeedback:
+              '【MBB 驳回】混淆了“样本均值的分布（CLT）”与“个体观测值的分布（过程能力）”！过程能力衡量的是个体是否超 USL，个体数据右偏时强行用正态公式会严重错估真实超时率。',
+          },
+          {
+            key: 'D',
+            title: '尽管白夜班 P = 0.614 不显著，仍加强对夜班技师的技能考核',
+            detail: '临床经验说明夜班更容易疲劳，先改夜班没错。',
+            mbbFeedback:
+              '【Champion 驳回】违背“以数据说话”原则，把宝贵的管理资源浪费在统计证实无显著差异的假因上。',
+          },
+        ],
+        correctKey: 'B',
+        takeaway: '周期时间（Cycle Time / TAT）天然呈右偏非正态：评价能力必须用 Box-Cox/Johnson 转换或分布拟合，对比中位数首选 Mann-Whitney 等非参数检验。',
+        kpisAfterPass: {
+          primaryLabel: '急诊报告中位 TAT / P90',
+          primaryValue: '52 min · P90 89 min',
+          defectLabel: '超时率（>45 min 红线）',
+          defectValue: '21.4%（真因锁定）',
+          financeLabel: '已审计年化硬收益',
+          financeValue: '¥58 万 / 年',
+          statusNote: 'A 关口签核完成：Box-Cox 建模精准度量长尾，锁定禁忌症折返 + 攒批积压双真因',
+        },
+        linkedTopicId: 'ch5_nonnormal_service',
+        linkedLab: {
+          labId: 'capability',
+          presetId: 'off_center',
+          label: '在过程能力实验室对比单边规格 Ppk',
+        },
+      },
+      {
+        id: 'hosp_i',
+        phase: 'Improve',
+        phaseCode: 'I',
+        phaseLabel: '改进阶段',
+        gateTitle: '并行前置准备 + 单件流阅片拉动试点（Pilot）',
+        deliverableTitle: '精益流程重构（并行作业 + 限制 WIP 单件流 + 结构化报告模板）30 天试点对照',
+        brief:
+          '针对“机房门口才发现金属禁忌症折返”和“医生攒够 8 份批量写报告”两大真因，团队设计了零 CAPEX 的精益流程重构，并开展为期 30 天的试点（Pilot，n = 610 例急诊 MRI）。',
+        dataTable: {
+          caption: 'I 阶段精益重构试点实测对照表（改进前 vs 改进后 30 天）',
+          headers: ['改进举措', '改进前机制', '改进后精益机制', '试点实测收益'],
+          rows: [
+            ['1. 禁忌症前置防错 + 并行转运', '推到 MRI 机房门口才口头询问金属物', '急诊开单同步推送电子防错核查单 + 预检换衣间并行准备（外部作业化）', '禁忌症折返率 19% → 0.8%，前段等待 -17.4 min'],
+            ['2. 阅片单件流（One-Piece Flow）', '医生攒够 8 份影像再集中写报告（WIP=8）', '取消攒批，建立“扫描完成即弹窗推送”单件流，限定待签 WIP 上限 ≤ 2 例', '后段报告等待 25.2 → 7.8 min（-69%）'],
+            ['3. 高频急诊结构化语音模板', '自由手打描述耗时长且易漏关键阴性征象', '卒中/外伤/急腹症 12 套结构化模板 + 语音录入', '单份净写报告 4.5 → 2.6 min，报告完整度 99.6%'],
+            ['全流程试点总计', '中位 64 min · P90 118 min · 超时 34.2%', '中位 29 min · P90 40 min · 超时 3.8%', '设备日有效扫描利用率 61% → 86%（+25%）'],
+          ],
+        },
+        decisionPrompt: '依据利特尔法则（TAT = WIP / 产出率）与试点数据，I 阶段应如何决策推广方案？',
+        options: [
+          {
+            key: 'A',
+            title: '把“攒够 8 份写报告”改成“攒够 4 份写报告”，既保留医生批处理习惯又减少一半等待',
+            detail: '折中方案阻力最小，不需要改造 PACS 推送逻辑。',
+            mbbFeedback:
+              '【MBB 驳回】妥协式改进！攒 4 份仍会制造约 12 分钟的纯排队浪费，导致 P90 仍超过 45 分钟临床溶栓红线，无法达标！',
+          },
+          {
+            key: 'B',
+            title: '固化三项协同重构（禁忌症前置并行防错 + PACS 单件流 WIP≤2 限流 + 结构化模板），以 30 天统计显著试点数据签核全急诊推广',
+            detail: '零硬件投入将 P90 从 118 min 压缩至 40 min、超时率降至 3.8%，同时释放 25% 磁共振机时产能。',
+            mbbFeedback:
+              '【关口签核通过】教科书级服务精益六西格玛重构！用 SMED 外部化思想（前置预检）和利特尔法则单件流（压低 WIP），一分设备钱没花就把 P90 压进 40 分钟、设备日产能提升 25% 以上！',
+          },
+          {
+            key: 'C',
+            title: '跳过 30 天小范围试点，直接连夜在全院 4 个院区同步强制切换新流程',
+            detail: '试点太慢，全院一步到位见效更快。',
+            mbbFeedback:
+              '【Champion 驳回】医疗临床流程涉及生命安全，未经小范围试点（Pilot）与 FMEA 风险演练就全院切换，一旦 IT 弹窗堵塞或模板漏项将酿成重大医疗安全事故！',
+          },
+          {
+            key: 'D',
+            title: '取消结构化报告模板，仅靠增加两名专职值班医生硬扛积压',
+            detail: '加人手是最稳妥的医院传统做法。',
+            mbbFeedback:
+              '【财务总监驳回】不消除攒批浪费和前置返工而盲目加编，只会推高长期人力固定成本且无法解决患者在机房门口的等待。',
+          },
+        ],
+        correctKey: 'B',
+        takeaway: '医疗与服务业最强大的改进杠杆是“SMED 并行前置 + 单件流压低 WIP + 标准化模板防错”，常能以极低投入释放 20%–35% 隐形产能。',
+        kpisAfterPass: {
+          primaryLabel: '急诊报告中位 TAT / P90',
+          primaryValue: '29 min · P90 40 min（达标）',
+          defectLabel: '超时率（>45 min 红线）',
+          defectValue: '3.8%（-88.9%）',
+          financeLabel: '已审计年化硬收益',
+          financeValue: '¥186 万 / 年（待控稳）',
+          statusNote: 'I 关口签核完成：30 天试点 P90 = 40 min，释放 25% MRI 有效机时产能',
+        },
+        linkedTopicId: 'ch10_vsm_littles_law',
+        linkedLab: {
+          labId: 'lean_toolkit',
+          presetId: 'littles_law',
+          label: '在精益计算箱仿真 WIP 限流与 TAT 压缩',
+        },
+      },
+      {
+        id: 'hosp_c',
+        phase: 'Control',
+        phaseCode: 'C',
+        phaseLabel: '控制阶段',
+        gateTitle: '数字安灯（Andon）+ I-MR 过程监控与医院财务硬收益结项',
+        deliverableTitle: '急诊影像科长期控制计划、PACS 升级预警规则与医院运营财务审计表',
+        brief:
+          '改进上线 90 天后，急诊 MRI 超时率稳定在 3.6%，但历史经验表明医院流程极易在轮转医师换届后“回退老习惯”。现进入最终结项关口（Control Tollgate），需确认防回退机制与医院财务部认可的真实硬收益。',
+        dataTable: {
+          caption: 'C 阶段服务控制计划与医院财务审计结项单',
+          headers: ['控制模块 / 财务项', '固化措施 / 收益来源', '量化标准 / 金额', '责任归属'],
+          rows: [
+            ['PACS 实时电子安灯 (Andon)', '单份扫描完成超 10 分钟未签发自动黄灯、超 15 分钟自动红灯推送二线主任', '实时拦截单件流退回攒批', '放射科住院总'],
+            ['每周 I-MR 转换数据控制图', '对 Box-Cox 转换后的每日 P90 TAT 绘 I-MR 图，触发失控即启动 OCAP 复盘', '受控稳态监控 + 月度轮转培训准入', '质控办 + 科主任'],
+            ['年化硬收益（释放机时增收 + 减少留观超时损耗）', '3.0T MRI 有效扫描利用率 61%→86%，在不新增设备下日均多承接 9 例常规检查', '+¥204 万 / 年（财务实账）', '医院运营财务部'],
+            ['一次性 IT 改造支出扣除', 'HIS 电子禁忌症核查防错 + PACS 实时弹窗与安灯看板开发', '-¥18 万 → 净硬收益 ¥186 万/年', '信息科 + 财务部'],
+          ],
+        },
+        decisionPrompt: '在医院运营委员会最终结项评审（C 关口）中，哪项方案既能彻底杜绝轮转换届后的流程反弹，又符合财务审计铁律？',
+        options: [
+          {
+            key: 'A',
+            title: '把“规避了 1,800 万新设备采购”直接全额记作当年 1,800 万净硬收益发放团队奖金',
+            detail: '确实帮医院省下了 1,800 万预算，理应计入项目硬收益。',
+            mbbFeedback:
+              '【财务总监驳回】重大财务口径混淆！未实际发生的资本支出属于“成本规避（Cost Avoidance）”，只能在结项报告中单独列示，绝不可混入损益表年度净硬收益（Hard Savings ¥186 万）！',
+          },
+          {
+            key: 'B',
+            title: '部署 PACS 实时电子安灯 + 转换后 I-MR 周监控与 OCAP 升级预案，将结构化模板纳入轮转医师上岗准入，按财务净硬收益 ¥186 万正式结项移交',
+            detail: '同时在结项汇报中将“规避 ¥1,800 万 CAPEX”作为成本规避单独标注，移交放射科与急诊科双流程所有者。',
+            mbbFeedback:
+              '【项目完美结项签核】顶级服务业黑带项目典范！用实时电子安灯和系统防错取代“靠自觉”，严守财务硬收益（¥186 万/年）与成本规避（¥1,800 万）的边界，正式完成医疗流程长效闭环！',
+          },
+          {
+            key: 'C',
+            title: '项目已达标，撤掉 PACS 超时弹窗以免打扰医生专心阅片，改为每半年抽查一次病历',
+            detail: '减少系统提醒能降低医生警报疲劳。',
+            mbbFeedback:
+              '【MBB 驳回】每半年事后抽查毫无预防力，一旦轮转医师换届且失去实时安灯提示，两个月内就会悄悄退回“攒批写报告”的旧习惯！',
+          },
+          {
+            key: 'D',
+            title: '继续保留黑带专职驻场每日人工催促医生签报告',
+            detail: '黑带亲自盯场效果最好。',
+            mbbFeedback:
+              '【Champion 驳回】违背 C 阶段“去黑带化”移交原则，依赖个人催促的流程一旦黑带调离就会立即崩塌。',
+          },
+        ],
+        correctKey: 'B',
+        takeaway: '服务业控制阶段的黄金组合是“系统防错 + 实时电子安灯（Andon）+ SPC 周期监控”，结项财务必须严格区分损益硬收益与资本成本规避。',
+        kpisAfterPass: {
+          primaryLabel: '急诊报告中位 TAT / P90',
+          primaryValue: '28 min · P90 39 min（稳态）',
+          defectLabel: '超时率（>45 min 红线）',
+          defectValue: '3.6%（3.3σ 跃升）',
+          financeLabel: '已审计年化硬收益',
+          financeValue: '¥186 万 / 年',
+          statusNote: '全周期医疗 LSS 黑带结项通过 · 实时电子安灯与单件流长效运行',
+        },
+        linkedTopicId: 'ch8_control_plan_sop',
+        linkedLab: {
+          labId: 'spc',
+          presetId: 'spc_stable',
+          label: '在 SPC 实验室演练受控稳态监控',
+        },
+      },
+    ],
+  },
 ];
+

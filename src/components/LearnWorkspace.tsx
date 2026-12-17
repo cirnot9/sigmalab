@@ -9,16 +9,24 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  Download,
   Lightbulb,
   PenLine,
   Search,
+  Sigma,
   SlidersHorizontal,
   XCircle,
 } from 'lucide-react';
 import { estimateReadingMinutes, getTopicDeepDive } from '../data/deepDiveIndex';
+import { TOPIC_FORMULA_BLOCKS } from '../data/formulaBlocks';
 import { QUESTIONS_BY_TOPIC } from '../data/questions';
 import { SYLLABUS_TOPICS, TOPIC_MAP } from '../data/syllabus';
-import { isExactAnswerMatch, projectCatalog } from '../engine/learning';
+import {
+  exportTopicMarkdown,
+  formatLocalDateKey,
+  isExactAnswerMatch,
+  projectCatalog,
+} from '../engine/learning';
 import {
   calculateDpmoSigma,
   calculateGageRR,
@@ -26,7 +34,8 @@ import {
   calculatePowerSampleSize,
 } from '../engine/statistics';
 import { useLearner } from '../store/LearnerContext';
-import { FormulaBlockList } from './FormulaBlockList';
+import { FormulaBlockList, FormulaSheetDrawer } from './FormulaBlockList';
+import { TopicVisualDiagram } from './TopicVisualDiagram';
 import type { BeltLevel, CatalogView } from '../types';
 
 const CATALOG_VIEWS: { id: CatalogView; label: string }[] = [
@@ -358,6 +367,7 @@ export function LearnWorkspace() {
     toggleTopicBookmark,
     updateTopicNote,
     recordMicroQuizAttempt,
+    notify,
   } = useLearner();
 
   const [search, setSearch] = useState('');
@@ -365,6 +375,8 @@ export function LearnWorkspace() {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [readingMode, setReadingMode] = useState<'deep' | 'compact'>('deep');
   const [noteExpanded, setNoteExpanded] = useState(false);
+  const [formulaDrawerOpen, setFormulaDrawerOpen] = useState(false);
+  const [readProgressPct, setReadProgressPct] = useState(0);
 
   // Embedded Micro-Quiz local interaction state keyed by questionId
   const [quizIdxByTopic, setQuizIdxByTopic] = useState<Record<string, number>>({});
@@ -436,6 +448,37 @@ export function LearnWorkspace() {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  useEffect(() => {
+    const onScroll = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 40) {
+        setReadProgressPct(0);
+        return;
+      }
+      setReadProgressPct(Math.min(100, Math.max(0, Math.round((window.scrollY / docHeight) * 100))));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [activeTopic.id, readingMode]);
+
+  const handleExportStudySheet = () => {
+    const md = exportTopicMarkdown(
+      activeTopic,
+      deepDive,
+      TOPIC_FORMULA_BLOCKS[activeTopic.id],
+      state.topicNotes[activeTopic.id] ?? '',
+    );
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sigmalab-${activeTopic.id}-${formatLocalDateKey()}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('已导出本考点讲义 (.md)', 'success');
   };
 
   const topicQuestions = QUESTIONS_BY_TOPIC[activeTopic.id] ?? [];
@@ -556,6 +599,15 @@ export function LearnWorkspace() {
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#E2E8F0] rounded-md text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0284C7] focus:outline-none"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setFormulaDrawerOpen(true)}
+            data-testid="open-formula-drawer"
+            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#1E3A8A] text-[#1E3A8A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
+            公式速查
+          </button>
           <div className="text-xs text-[#64748B] whitespace-nowrap shrink-0 font-mono tabular-nums">
             {totalMastered} / {totalTopics}
           </div>
@@ -686,7 +738,12 @@ export function LearnWorkspace() {
         </aside>
 
         {/* Right Structured Publication-Grade Knowledge Sheet */}
-        <article className="bg-white border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0]">
+        <article className="bg-white border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0] relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="h-[2px] bg-[#0284C7] transition-[width] duration-150"
+            style={{ width: `${readProgressPct}%` }}
+          />
           {/* Header & Actions */}
           <div className="p-6 sm:p-7 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -752,6 +809,15 @@ export function LearnWorkspace() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleExportStudySheet}
+                  data-testid="export-topic-md"
+                  className="px-3 py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#94A3B8] text-[#475569] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  导出讲义
+                </button>
+                <button
+                  type="button"
                   onClick={() => launchExam('chapter_drill', activeTopic.chapterId)}
                   className="px-3.5 py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -785,6 +851,13 @@ export function LearnWorkspace() {
                       </button>
                     </>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('sec-visual')}
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    图解原理
+                  </button>
                   <button
                     type="button"
                     onClick={() => scrollToSection('sec-formulas')}
@@ -918,6 +991,11 @@ export function LearnWorkspace() {
               </div>
             </section>
           )}
+
+          {/* Visual Intuition Diagram (Rendered for all 50 syllabus topics) */}
+          <section id="sec-visual" className="p-6 sm:p-7 scroll-mt-20">
+            <TopicVisualDiagram topicId={activeTopic.id} />
+          </section>
 
           {/* Formulas + Linked Lab Action + Optional Embedded Micro-Simulator */}
           <section id="sec-formulas" className="p-6 sm:p-7 bg-[#F8FAFC]/60 space-y-4 scroll-mt-20">
@@ -1335,6 +1413,12 @@ export function LearnWorkspace() {
           </div>
         </article>
       </div>
+
+      <FormulaSheetDrawer
+        open={formulaDrawerOpen}
+        onClose={() => setFormulaDrawerOpen(false)}
+        onJumpTopic={openTopic}
+      />
     </div>
   );
 }

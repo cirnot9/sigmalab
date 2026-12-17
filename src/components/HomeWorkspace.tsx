@@ -9,6 +9,7 @@ import { useLearner } from '../store/LearnerContext';
 import type { LabId } from '../types';
 
 const HERO_IMG = '/src/assets/images/hero_precision_metrology_1797404639516.jpg';
+const WY_IMG = '/src/assets/images/track_white_yellow_belt_1797490062099.jpg';
 const GB_IMG = '/src/assets/images/track_green_belt_1797404637897.jpg';
 const BB_IMG = '/src/assets/images/track_black_belt_1797404638860.jpg';
 
@@ -36,6 +37,7 @@ export function HomeWorkspace() {
 
   const [heroShiftSigma, setHeroShiftSigma] = useState(1.5);
   const [heroImgOk, setHeroImgOk] = useState(true);
+  const [wyImgOk, setWyImgOk] = useState(true);
   const [gbImgOk, setGbImgOk] = useState(true);
   const [bbImgOk, setBbImgOk] = useState(true);
 
@@ -97,6 +99,10 @@ export function HomeWorkspace() {
   const completedGates = useMemo(
     () => CAPSTONE_PROJECTS.reduce((acc, p) => acc + (state.completedCaseGates[p.id]?.length ?? 0), 0),
     [state.completedCaseGates],
+  );
+  const totalGates = useMemo(
+    () => CAPSTONE_PROJECTS.reduce((acc, p) => acc + p.gates.length, 0),
+    [],
   );
 
   const fmtHeroDpmo = (v: number) =>
@@ -330,26 +336,41 @@ export function HomeWorkspace() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {/* White / Yellow Belt */}
-          <div className="bg-white border border-[#E2E8F0] rounded-lg p-6 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
-              <div className="flex items-baseline justify-between text-xs text-[#64748B] font-mono tabular-nums">
-                <span>零基础入门</span>
-                <span>
-                  {beltStats.wy.done}/{beltStats.wy.total}
-                </span>
+          <div className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="aspect-[16/9] bg-[#F1F5F9] overflow-hidden">
+                {wyImgOk ? (
+                  <img
+                    src={WY_IMG}
+                    alt="精密铝合金流程模块与制图三角尺"
+                    referrerPolicy="no-referrer"
+                    onError={() => setWyImgOk(false)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[#0284C7]">
+                    <Compass className="w-7 h-7" />
+                  </div>
+                )}
               </div>
-              <div className="space-y-2">
+              <div className="p-6 space-y-3">
+                <div className="flex items-baseline justify-between text-xs font-mono tabular-nums">
+                  <span className="text-[#475569] font-medium">零基础入门 · 通用核心</span>
+                  <span className="text-[#64748B]">
+                    {beltStats.wy.done}/{beltStats.wy.total}
+                  </span>
+                </div>
                 <h3 className="text-lg font-bold text-[#0F172A]">白带 / 黄带</h3>
                 <p className="text-sm text-[#475569] leading-relaxed">
                   掌握 DMAIC 思路、3.4 DPMO、鱼骨图、防错与精益基础，快速融入改进项目。
                 </p>
-              </div>
-              <div className="h-1 bg-[#F1F5F9] rounded-full overflow-hidden">
-                <div className="h-full bg-[#0284C7]" style={{ width: `${beltStats.wy.pct}%` }} />
+                <div className="h-1 bg-[#F1F5F9] rounded-full overflow-hidden">
+                  <div className="h-full bg-[#0284C7]" style={{ width: `${beltStats.wy.pct}%` }} />
+                </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => openBeltTrack('white_yellow')}
@@ -523,7 +544,7 @@ export function HomeWorkspace() {
               <div className="flex items-baseline justify-between pb-3 border-b border-[#E2E8F0]">
                 <h2 className="text-lg font-bold text-[#0F172A]">DMAIC 工业实战</h2>
                 <span className="text-xs font-mono text-[#64748B] tabular-nums">
-                  已通关 {completedGates}/10 关口
+                  已通关 {completedGates}/{totalGates} 关口
                 </span>
               </div>
               <div className="divide-y divide-[#E2E8F0]">

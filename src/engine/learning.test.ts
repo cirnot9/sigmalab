@@ -264,7 +264,7 @@ test('canonical 50-topic CAQ syllabus & 290-question bank invariants hold (10 ch
 
   // DMAIC Capstone Projects referential integrity & state persistence
   const { CAPSTONE_PROJECTS } = await import('../data/capstoneCases');
-  assert.equal(CAPSTONE_PROJECTS.length, 2);
+  assert.equal(CAPSTONE_PROJECTS.length, 3);
   for (const proj of CAPSTONE_PROJECTS) {
     assert.equal(proj.gates.length, 5);
     for (const g of proj.gates) {
@@ -510,6 +510,61 @@ test('all 50 syllabus topics have valid standalone KaTeX formula blocks and GitH
     }
   }
 });
+
+test('all 50 syllabus topics have dedicated visual diagrams, Markdown study sheet export preserves balanced $$ blocks, and next-step coaching is deterministic', async () => {
+  const { SYLLABUS_TOPICS } = await import('../data/syllabus');
+  const { TOPIC_VISUAL_SPECS } = await import('../data/topicVisuals');
+  const { TOPIC_FORMULA_BLOCKS } = await import('../data/formulaBlocks');
+  const { getTopicDeepDive } = await import('../data/deepDiveIndex');
+  const {
+    computeDmaicRadar,
+    computeNextStudyAction,
+    createInitialLearnerState,
+    exportTopicMarkdown,
+  } = await import('./learning');
+
+  // 100% 50-topic visual diagram coverage
+  assert.equal(Object.keys(TOPIC_VISUAL_SPECS).length, 50);
+  for (const t of SYLLABUS_TOPICS) {
+    const spec = TOPIC_VISUAL_SPECS[t.id];
+    assert.ok(spec, `Missing visual diagram spec for topic ${t.id}`);
+    assert.ok(spec.title.length >= 6 && spec.caption.length >= 12);
+  }
+
+  // Markdown study sheet export includes deep-dive, balanced $$ fences, and personal note
+  const cpkTopic = SYLLABUS_TOPICS.find((t) => t.id === 'ch5_capability_short_long')!;
+  const md = exportTopicMarkdown(
+    cpkTopic,
+    getTopicDeepDive(cpkTopic.id),
+    TOPIC_FORMULA_BLOCKS[cpkTopic.id],
+    '重点辨析 Cp 与 Cpk',
+  );
+  assert.ok(md.includes(`# ${cpkTopic.title}`));
+  assert.ok(md.includes('重点辨析 Cp 与 Cpk'));
+  const fences = md.match(/^\$\$\s*$/gm) ?? [];
+  assert.ok(fences.length >= 4 && fences.length % 2 === 0, 'Expected balanced $$ math blocks in exported study sheet');
+
+  // Precision study prescription deterministic routing
+  const fresh = createInitialLearnerState(SYLLABUS_TOPICS[0].id);
+  const radar0 = computeDmaicRadar(SYLLABUS_TOPICS, fresh.masteredTopicIds, fresh.examHistory);
+  const actFresh = computeNextStudyAction(SYLLABUS_TOPICS, fresh, radar0);
+  assert.equal(actFresh.kind, 'topic');
+  assert.ok(actFresh.targetTopicId);
+
+  // Active mistakes >= 3 prioritizes weak_drill
+  const withMistakes = {
+    ...fresh,
+    mistakes: {
+      q1: { questionId: 'q1', wrongCount: 1, consecutiveCorrect: 0, status: 'active' as const, firstWrongAt: '', lastReviewedAt: '', note: '' },
+      q2: { questionId: 'q2', wrongCount: 2, consecutiveCorrect: 0, status: 'active' as const, firstWrongAt: '', lastReviewedAt: '', note: '' },
+      q3: { questionId: 'q3', wrongCount: 1, consecutiveCorrect: 0, status: 'reviewing' as const, firstWrongAt: '', lastReviewedAt: '', note: '' },
+    },
+  };
+  const actMistakes = computeNextStudyAction(SYLLABUS_TOPICS, withMistakes, radar0);
+  assert.equal(actMistakes.kind, 'exam');
+  assert.equal(actMistakes.targetExamMode, 'weak_drill');
+});
+
 
 
 

@@ -20,10 +20,20 @@ import {
   UNIFIED_CHAPTER_META,
 } from '../engine/learning';
 import { useLearner } from '../store/LearnerContext';
+import { KatexDisplay } from './FormulaBlockList';
 import type { DmaicCoreAxis, ExamMode, ExamQuestion, ExamRecord } from '../types';
 
 type ExamStage = 'select' | 'active' | 'report';
-type ToolDrawerTab = 'calc' | 'z_table' | 't_table' | 'spc_table' | 'method_table';
+type ToolDrawerTab = 'calc' | 'z_table' | 't_table' | 'spc_table' | 'method_table' | 'formula_sheet';
+
+const EXAM_QUICK_FORMULAS: { label: string; latex: string }[] = [
+  { label: '过程能力 Cp / Cpk', latex: 'C_{pk} = \\min\\!\\left(\\frac{\\text{USL}-\\mu}{3\\sigma_w},\\;\\frac{\\mu-\\text{LSL}}{3\\sigma_w}\\right)' },
+  { label: 'Gage R&R 与 ndc', latex: '\\text{ndc} = \\left\\lfloor 1.41\\frac{\\sigma_{\\text{Part}}}{\\sigma_{\\text{GRR}}}\\right\\rfloor' },
+  { label: '双样本样本量估算', latex: 'n_{\\text{每组}} = 2\\left(\\frac{(Z_{\\alpha/2}+Z_\\beta)\\sigma}{\\delta}\\right)^2' },
+  { label: 'X̄-R 控制限与 σ_w', latex: '\\begin{aligned}\\text{UCL}_{\\bar{X}} &= \\overline{\\overline{X}} + A_2\\bar{R} \\\\[3pt] \\hat{\\sigma}_w &= \\bar{R}/d_2\\end{aligned}' },
+  { label: 'p 图与 u 图控制限', latex: '\\text{CL}_p \\pm 3\\sqrt{\\frac{\\bar{p}(1-\\bar{p})}{n_i}}' },
+  { label: '利特尔法则与看板', latex: '\\text{LT} = \\frac{\\text{WIP}}{\\text{TH}}, \\quad K = \\left\\lceil\\frac{DL(1+\\alpha)}{C}\\right\\rceil' },
+];
 
 interface ActivePaper {
   mode: ExamMode;
@@ -970,14 +980,15 @@ export function ExamWorkspace() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1 p-0.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-[11px]">
+                <div className="grid grid-cols-6 gap-1 p-0.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-[11px]">
                   {(
                     [
                       { id: 'calc', label: '计算器' },
                       { id: 'z_table', label: 'Z表' },
                       { id: 't_table', label: 't表' },
                       { id: 'spc_table', label: 'SPC' },
-                      { id: 'method_table', label: '选型表' },
+                      { id: 'method_table', label: '选型' },
+                      { id: 'formula_sheet', label: '公式' },
                     ] as const
                   ).map((t) => (
                     <button
@@ -1094,6 +1105,17 @@ export function ExamWorkspace() {
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                )}
+
+                {toolTab === 'formula_sheet' && (
+                  <div className="max-h-72 overflow-y-auto border border-[#E2E8F0] rounded divide-y divide-[#E2E8F0]">
+                    {EXAM_QUICK_FORMULAS.map((f, idx) => (
+                      <div key={idx} className="px-2.5 py-2 space-y-1">
+                        <div className="text-[11px] font-semibold text-[#1E3A8A]">{f.label}</div>
+                        <KatexDisplay latex={f.latex} compact />
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

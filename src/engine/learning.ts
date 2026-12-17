@@ -7,10 +7,12 @@ import type {
   ExamMode,
   ExamQuestion,
   ExamRecord,
+  FormulaBlock,
   KnowledgeUnit,
   LabId,
   LearnerState,
   MistakeEntry,
+  TopicDeepDive,
 } from '../types';
 
 export const STATE_SCHEMA_VERSION = 1;
@@ -648,6 +650,209 @@ export function exportMistakesMarkdown(
   });
 
   return lines.join('\n');
+}
+
+/**
+ * Exports a single CAQ syllabus topic as a publication-grade Markdown study sheet,
+ * preserving standalone `$$ ... $$` LaTeX display math blocks for clean rendering.
+ */
+export function exportTopicMarkdown(
+  topic: KnowledgeUnit,
+  deepDive: TopicDeepDive | undefined,
+  formulaBlocks: FormulaBlock[] | undefined,
+  personalNote = '',
+): string {
+  const lines: string[] = [
+    `# ${topic.title}`,
+    '',
+    `> 第${topic.chapterId}章 · ${topic.phase} · 红皮书 ${topic.bbSection}${
+      topic.gbSection ? ` · 绿带手册 ${topic.gbSection}` : ''
+    }${topic.caqRef ? ` · 大纲：${topic.caqRef}` : ''} · 认知要求：${topic.cognitive}`,
+    '',
+    '## 核心精要',
+    '',
+    topic.essence,
+    '',
+  ];
+
+  if (deepDive) {
+    lines.push('## 01 · 来龙去脉', '', deepDive.originStory, '');
+    lines.push('## 02 · 核心原理', '');
+    deepDive.principles.forEach((p, idx) => {
+      lines.push(`### 2.${idx + 1} ${p.heading}`, '', p.body, '');
+    });
+    lines.push(
+      '### 豁然开朗 · 核心直觉',
+      '',
+      `**${deepDive.ahaInsight.headline}**`,
+      '',
+      deepDive.ahaInsight.explanation,
+      '',
+    );
+  }
+
+  lines.push('## 核心公式与数理判据', '');
+  if (formulaBlocks && formulaBlocks.length > 0) {
+    formulaBlocks.forEach((block, idx) => {
+      lines.push(`### (${idx + 1}) ${block.label}`, '');
+      if (block.latex) {
+        lines.push('$$', block.latex, '$$', '');
+      }
+      if (block.steps && block.steps.length > 0) {
+        lines.push(block.steps.map((s, sIdx) => `${sIdx + 1}. ${s}`).join('\n'), '');
+      }
+      if (block.note) {
+        lines.push(`*说明：${block.note}*`, '');
+      }
+    });
+  } else {
+    topic.formulas.forEach((f) => lines.push(`- ${f}`));
+    lines.push('');
+  }
+
+  if (deepDive) {
+    lines.push(`## 03 · ${deepDive.workedExample.title}`, '');
+    lines.push(`**演算情境**：${deepDive.workedExample.scenario}`, '');
+    deepDive.workedExample.steps.forEach((st, idx) => {
+      lines.push(`${idx + 1}. **${st.step}**：${st.detail}`);
+    });
+    lines.push('', `**结论**：${deepDive.workedExample.conclusion}`, '');
+  }
+
+  lines.push(`## 04 · ${topic.decisionCriteria.caption}`, '');
+  lines.push(`| ${topic.decisionCriteria.headers.join(' | ')} |`);
+  lines.push(`| ${topic.decisionCriteria.headers.map(() => '---').join(' | ')} |`);
+  topic.decisionCriteria.rows.forEach((row) => {
+    lines.push(`| ${row.join(' | ')} |`);
+  });
+  lines.push('');
+
+  lines.push(
+    `## 行业标杆案例 · ${topic.caseStudy.industry}`,
+    '',
+    `**${topic.caseStudy.title}**（${topic.caseStudy.metricBefore} → ${topic.caseStudy.metricAfter}）`,
+    '',
+    topic.caseStudy.context,
+    '',
+  );
+
+  if (deepDive) {
+    lines.push('## 05 · 知识脉络与辨析', '');
+    lines.push(`- **承上**：${deepDive.connections.upstream}`);
+    lines.push(`- **启下**：${deepDive.connections.downstream}`);
+    if (deepDive.connections.contrast) {
+      lines.push(`- **易混概念辨析**：${deepDive.connections.contrast}`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## 高频易错点', '');
+  topic.examTraps.forEach((trap, idx) => {
+    lines.push(`${idx + 1}. ${trap}`);
+  });
+  lines.push('');
+
+  if (personalNote.trim()) {
+    lines.push('## 个人学习笔记', '', personalNote.trim(), '');
+  }
+
+  lines.push('---', `导出自 SigmaLab · ${formatLocalDateKey()}`);
+  return lines.join('\n');
+}
+
+export interface StudyActionPrescription {
+  headline: string;
+  detail: string;
+  actionLabel: string;
+  kind: 'exam' | 'topic' | 'lab';
+  targetExamMode?: ExamMode;
+  targetTopicId?: string;
+  targetLabId?: LabId;
+}
+
+const AXIS_ZH: Record<DmaicCoreAxis, string> = {
+  Define: '界定（Define）',
+  Measure: '测量（Measure）',
+  Analyze: '分析（Analyze）',
+  Improve: '改进（Improve）',
+  Control: '控制（Control）',
+};
+
+/**
+ * Deterministic precision study prescription based on active mistakes,
+ * weakest DMAIC radar axis, lab coverage, and exam history.
+ */
+export function computeNextStudyAction(
+  units: KnowledgeUnit[],
+  state: LearnerState,
+  radar: Record<DmaicCoreAxis, number>,
+): StudyActionPrescription {
+  const activeMistakes = Object.values(state.mistakes).filter((m) => m.status !== 'mastered');
+  if (activeMistakes.length >= 3) {
+    return {
+      headline: `优先清零 ${activeMistakes.length} 道待攻克错题`,
+      detail: '错题集中复练能以最短时间堵住失分漏洞，连对 2 次即转入已掌握。',
+      actionLabel: '开始薄弱考点专项',
+      kind: 'exam',
+      targetExamMode: 'weak_drill',
+    };
+  }
+
+  const masteredSet = new Set(state.masteredTopicIds);
+  const axes: DmaicCoreAxis[] = ['Define', 'Measure', 'Analyze', 'Improve', 'Control'];
+  const weakestAxis = [...axes].sort((a, b) => radar[a] - radar[b])[0];
+  const unmasteredInWeakest = units.find(
+    (u) => mapPhaseToCoreAxis(u.phase) === weakestAxis && !masteredSet.has(u.id),
+  );
+
+  if (unmasteredInWeakest && state.masteredTopicIds.length < Math.ceil(units.length * 0.6)) {
+    return {
+      headline: `补强最弱维度：${AXIS_ZH[weakestAxis]}（${radar[weakestAxis]}%）`,
+      detail: `建议先精读《${unmasteredInWeakest.title}》，再完成随堂真题检验。`,
+      actionLabel: '直达该考点',
+      kind: 'topic',
+      targetTopicId: unmasteredInWeakest.id,
+    };
+  }
+
+  const nextLab = VALID_LAB_IDS.find((id) => !state.completedLabIds.includes(id));
+  if (state.examHistory.length === 0) {
+    return {
+      headline: '完成首次全真模考建立基线成绩',
+      detail: '按中质协真实题型配比检测当前得分率与各阶段耗时。',
+      actionLabel: state.selectedBelt === 'black' ? '启动黑带全真模考' : '启动绿带全真模考',
+      kind: 'exam',
+      targetExamMode: state.selectedBelt === 'black' ? 'mock_black' : 'mock_green',
+    };
+  }
+
+  if (nextLab && state.completedLabIds.length < 4) {
+    return {
+      headline: `实操尚未体验的统计实验室（已完成 ${state.completedLabIds.length}/7）`,
+      detail: '通过交互参数推演加深对 Minitab 关键统计量与图形判读的直觉。',
+      actionLabel: '进入实验室',
+      kind: 'lab',
+      targetLabId: nextLab,
+    };
+  }
+
+  if (unmasteredInWeakest) {
+    return {
+      headline: `冲刺补齐剩余考点：${unmasteredInWeakest.title}`,
+      detail: `当前 ${AXIS_ZH[weakestAxis]} 维度掌握度 ${radar[weakestAxis]}%，补齐后冲刺高分。`,
+      actionLabel: '前往精读',
+      kind: 'topic',
+      targetTopicId: unmasteredInWeakest.id,
+    };
+  }
+
+  return {
+    headline: '冲刺全真模考与 Minitab 读图提速',
+    detail: '核心考点已基本覆盖，建议用高区分度读图题与全真卷稳固 85%+ 得分率。',
+    actionLabel: '启动 Minitab 读图专项',
+    kind: 'exam',
+    targetExamMode: 'minitab_drill',
+  };
 }
 
 const VALID_LAB_IDS: LabId[] = [

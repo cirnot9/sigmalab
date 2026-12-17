@@ -4,6 +4,7 @@ import { QUESTION_MAP } from '../data/questions';
 import { SYLLABUS_TOPICS, TOPIC_MAP } from '../data/syllabus';
 import {
   computeDmaicRadar,
+  computeNextStudyAction,
   computeReadinessIndex,
   exportMistakesMarkdown,
   formatLocalDateKey,
@@ -73,6 +74,30 @@ export function ProgressWorkspace() {
     () => computeDmaicRadar(SYLLABUS_TOPICS, state.masteredTopicIds, state.examHistory),
     [state.masteredTopicIds, state.examHistory],
   );
+
+  const nextAction = useMemo(
+    () => computeNextStudyAction(SYLLABUS_TOPICS, state, radar),
+    [state, radar],
+  );
+
+  const examTrendPoints = useMemo(() => {
+    const recent = [...state.examHistory]
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      .slice(-8);
+    if (recent.length === 0) return [];
+    const w = 260;
+    const h = 64;
+    const padX = 12;
+    const padY = 8;
+    const spanX = w - padX * 2;
+    const spanY = h - padY * 2;
+    return recent.map((rec, idx) => {
+      const pct = rec.totalPoints > 0 ? Math.round((rec.score / rec.totalPoints) * 100) : 0;
+      const x = recent.length === 1 ? w / 2 : padX + (idx / (recent.length - 1)) * spanX;
+      const y = padY + (1 - Math.min(100, Math.max(0, pct)) / 100) * spanY;
+      return { id: rec.id, x, y, pct, passed: rec.passed, date: rec.timestamp.slice(5, 10) };
+    });
+  }, [state.examHistory]);
 
   const chapterCoverage = useMemo(() => {
     const masteredSet = new Set(state.masteredTopicIds);
@@ -207,6 +232,32 @@ export function ProgressWorkspace() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div
+            className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3"
+            data-testid="next-study-action"
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#0F172A]">{nextAction.headline}</div>
+              <div className="text-xs text-[#64748B] mt-0.5">{nextAction.detail}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (nextAction.kind === 'exam' && nextAction.targetExamMode) {
+                  launchExam(nextAction.targetExamMode);
+                } else if (nextAction.kind === 'topic' && nextAction.targetTopicId) {
+                  openTopic(nextAction.targetTopicId);
+                } else if (nextAction.kind === 'lab' && nextAction.targetLabId) {
+                  openLab(nextAction.targetLabId);
+                }
+              }}
+              className="px-3.5 py-1.5 text-xs font-semibold bg-[#1E3A8A] hover:bg-[#172E6E] text-white rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              {nextAction.actionLabel}
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         </section>
 
@@ -388,33 +439,83 @@ export function ProgressWorkspace() {
                 </button>
               </div>
             ) : (
-              <ul className="space-y-2 max-h-44 overflow-y-auto">
-                {state.examHistory.slice(0, 6).map((rec) => (
-                  <li
-                    key={rec.id}
-                    className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[#F1F5F9]"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#0F172A] truncate">{rec.label}</div>
-                      <div className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                        {rec.timestamp.slice(0, 10)}
-                      </div>
+              <div className="space-y-3">
+                {examTrendPoints.length > 0 && (
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3 py-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B] mb-1">
+                      <span>得分率趋势</span>
+                      <span>虚线 65% 及格参考</span>
                     </div>
-                    <div className="text-right font-mono tabular-nums shrink-0">
-                      <span
-                        className={`font-semibold ${
-                          rec.passed ? 'text-[#059669]' : 'text-[#DC2626]'
-                        }`}
-                      >
-                        {rec.score}/{rec.totalPoints}
-                      </span>
-                      <div className="text-[10px] text-[#64748B]">
-                        {rec.passed ? '达标' : '未达标'}
+                    <svg
+                      viewBox="0 0 260 64"
+                      className="w-full h-16"
+                      role="img"
+                      aria-label="模考得分率趋势折线图"
+                    >
+                      <line
+                        x1="12"
+                        y1={8 + (1 - 0.65) * 48}
+                        x2="248"
+                        y2={8 + (1 - 0.65) * 48}
+                        stroke="#CBD5E1"
+                        strokeDasharray="3 3"
+                        strokeWidth="1"
+                      />
+                      {examTrendPoints.length >= 2 && (
+                        <polyline
+                          fill="none"
+                          stroke="#0284C7"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                          points={examTrendPoints.map((p) => `${p.x},${p.y}`).join(' ')}
+                        />
+                      )}
+                      {examTrendPoints.map((p) => (
+                        <g key={p.id}>
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r="3.5"
+                            fill={p.passed ? '#059669' : '#DC2626'}
+                            stroke="#FFFFFF"
+                            strokeWidth="1.5"
+                          >
+                            <title>{`${p.date}：${p.pct}%`}</title>
+                          </circle>
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                )}
+
+                <ul className="space-y-2 max-h-40 overflow-y-auto">
+                  {state.examHistory.slice(0, 6).map((rec) => (
+                    <li
+                      key={rec.id}
+                      className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[#F1F5F9]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-[#0F172A] truncate">{rec.label}</div>
+                        <div className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                          {rec.timestamp.slice(0, 10)}
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                      <div className="text-right font-mono tabular-nums shrink-0">
+                        <span
+                          className={`font-semibold ${
+                            rec.passed ? 'text-[#059669]' : 'text-[#DC2626]'
+                          }`}
+                        >
+                          {rec.score}/{rec.totalPoints}
+                        </span>
+                        <div className="text-[10px] text-[#64748B]">
+                          {rec.passed ? '达标' : '未达标'}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
 
