@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CAPSTONE_PROJECTS } from '../data/capstoneCases';
 import { useLearner } from '../store/LearnerContext';
+import { ReadableProse } from './ReadableProse';
 
 export function CaseSandboxWorkspace() {
   const { state, completeCaseGate, openLab, openTopic } = useLearner();
@@ -279,7 +280,7 @@ export function CaseSandboxWorkspace() {
               </span>
             </div>
             <h2 className="text-lg font-bold text-[#0F172A]">{gate.gateTitle}</h2>
-            <p className="text-xs sm:text-sm text-[#334155] leading-relaxed">{gate.brief}</p>
+            <ReadableProse text={gate.brief} compact />
           </div>
 
           <div className="p-5 sm:p-6 space-y-4">
@@ -419,7 +420,11 @@ export function CaseSandboxWorkspace() {
               </div>
 
               {chosenOption && (
-                <p className="leading-relaxed">{chosenOption.mbbFeedback}</p>
+                <ReadableProse
+                  text={chosenOption.mbbFeedback}
+                  compact
+                  className={isCorrectChoice ? '[&_p]:text-[#065F46]' : '[&_p]:text-[#991B1B]'}
+                />
               )}
 
               {isCorrectChoice && (

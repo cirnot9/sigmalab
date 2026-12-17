@@ -21,6 +21,7 @@ import {
 } from '../engine/learning';
 import { useLearner } from '../store/LearnerContext';
 import { KatexDisplay } from './FormulaBlockList';
+import { ReadableProse } from './ReadableProse';
 import type { DmaicCoreAxis, ExamMode, ExamQuestion, ExamRecord } from '../types';
 
 type ExamStage = 'select' | 'active' | 'report';
@@ -904,7 +905,7 @@ export function ExamWorkspace() {
                       溯源知识点
                     </button>
                   </div>
-                  <p className="text-[#334155] leading-relaxed">{q.explanation}</p>
+                  <ReadableProse text={q.explanation} compact />
                 </div>
               )}
             </div>
@@ -1415,9 +1416,9 @@ export function ExamWorkspace() {
                     </table>
                   </div>
                 )}
-                <p className="text-xs text-[#475569] leading-relaxed bg-[#F8FAFC] p-3 rounded border border-[#E2E8F0]">
-                  {q.explanation}
-                </p>
+                <div className="bg-[#F8FAFC] p-3 rounded border border-[#E2E8F0]">
+                  <ReadableProse text={q.explanation} compact />
+                </div>
               </div>
             );
           })

@@ -27,6 +27,7 @@ import {
   isExactAnswerMatch,
   projectCatalog,
 } from '../engine/learning';
+import { buildSectionPreview } from '../engine/readableProse';
 import {
   calculateDpmoSigma,
   calculateGageRR,
@@ -35,6 +36,7 @@ import {
 } from '../engine/statistics';
 import { useLearner } from '../store/LearnerContext';
 import { FormulaBlockList, FormulaSheetDrawer } from './FormulaBlockList';
+import { ReadableProse, WorkedStepDetail } from './ReadableProse';
 import { TopicVisualDiagram } from './TopicVisualDiagram';
 import type { BeltLevel, CatalogView } from '../types';
 
@@ -373,10 +375,14 @@ export function LearnWorkspace() {
   const [search, setSearch] = useState('');
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [readingMode, setReadingMode] = useState<'deep' | 'compact'>('deep');
   const [noteExpanded, setNoteExpanded] = useState(false);
   const [formulaDrawerOpen, setFormulaDrawerOpen] = useState(false);
   const [readProgressPct, setReadProgressPct] = useState(0);
+  // On mobile (< lg), long essay sections start collapsed with a clean 2-line preview to prevent walls of text.
+  // Desktop (lg:) always displays full sections expanded.
+  const [mobileExpanded, setMobileExpanded] = useState<Record<string, boolean>>({});
 
   // Embedded Micro-Quiz local interaction state keyed by questionId
   const [quizIdxByTopic, setQuizIdxByTopic] = useState<Record<string, number>>({});
@@ -413,6 +419,7 @@ export function LearnWorkspace() {
   // If a deep-link opens a topic hidden by local search or bookmark filter, clear local filters cleanly
   useEffect(() => {
     setNoteExpanded(false);
+    setMobileExpanded({});
     if (!TOPIC_MAP[selectedTopicId]) return;
     if ((search !== '' || onlyBookmarked) && !visibleTopics.some((t) => t.id === selectedTopicId)) {
       setSearch('');
@@ -443,11 +450,20 @@ export function LearnWorkspace() {
   const deepDive = useMemo(() => getTopicDeepDive(activeTopic.id), [activeTopic.id]);
   const readMinutes = useMemo(() => estimateReadingMinutes(deepDive), [deepDive]);
 
-  const scrollToSection = (sectionId: string) => {
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const toggleMobileSection = (key: string) => {
+    setMobileExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const scrollToSection = (sectionId: string, expandKey?: string) => {
+    if (expandKey) {
+      setMobileExpanded((prev) => ({ ...prev, [expandKey]: true }));
     }
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
   };
 
   useEffect(() => {
@@ -516,10 +532,68 @@ export function LearnWorkspace() {
     setQuizSelected((prev) => ({ ...prev, [activeQuizQ.id]: [] }));
   };
 
+  const activeFilterCount =
+    (state.catalogView !== 'unified' ? 1 : 0) +
+    (state.selectedBelt !== 'all' ? 1 : 0) +
+    (onlyBookmarked ? 1 : 0) +
+    (search.trim() ? 1 : 0);
+
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-6">
-      {/* Compact control bar: Catalog Projection + Belt Filter + Bookmark Filter + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#E2E8F0]">
+    <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-3 lg:py-6">
+      {/* Mobile single-row utility bar (directory + on-demand filter toggle + formula sheet) */}
+      <div className="lg:hidden flex items-center gap-2 pb-3">
+        <button
+          type="button"
+          aria-expanded={mobileTocOpen}
+          onClick={() => {
+            setMobileTocOpen((v) => !v);
+            setMobileFiltersOpen(false);
+          }}
+          className="flex-1 min-w-0 min-h-[40px] px-3 py-2 bg-white border border-[#E2E8F0] rounded-md flex items-center justify-between gap-2 text-xs font-medium text-[#0F172A] cursor-pointer"
+        >
+          <span className="truncate">
+            目录 · 第{activeTopic.chapterId}章 {activeTopic.title}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${
+              mobileTocOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          aria-expanded={mobileFiltersOpen}
+          onClick={() => {
+            setMobileFiltersOpen((v) => !v);
+            setMobileTocOpen(false);
+          }}
+          className={`min-h-[40px] px-3 py-2 text-xs font-medium rounded-md border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+            mobileFiltersOpen || activeFilterCount > 0
+              ? 'bg-[#EFF6FF] border-[#1E3A8A]/40 text-[#1E3A8A]'
+              : 'bg-white border-[#E2E8F0] text-[#475569]'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+          筛选{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFormulaDrawerOpen(true)}
+          aria-label="打开公式速查"
+          className="min-h-[40px] px-3 py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white text-[#1E3A8A] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
+          公式
+        </button>
+      </div>
+
+      {/* Control bar: always visible on desktop (lg:), disclosed on demand on mobile */}
+      <div
+        className={`${
+          mobileFiltersOpen ? 'flex' : 'hidden'
+        } lg:flex flex-wrap items-center justify-between gap-3 pb-4 lg:pb-5 border-b border-[#E2E8F0]`}
+      >
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             role="tablist"
@@ -603,7 +677,7 @@ export function LearnWorkspace() {
             type="button"
             onClick={() => setFormulaDrawerOpen(true)}
             data-testid="open-formula-drawer"
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#1E3A8A] text-[#1E3A8A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden lg:inline-flex px-3 py-1.5 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#1E3A8A] text-[#1E3A8A] items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
             公式速查
@@ -614,28 +688,8 @@ export function LearnWorkspace() {
         </div>
       </div>
 
-      {/* Mobile Collapsible Directory Toggle */}
-      <div className="lg:hidden pt-4">
-        <button
-          type="button"
-          aria-expanded={mobileTocOpen}
-          onClick={() => setMobileTocOpen((v) => !v)}
-          className="w-full px-4 py-2.5 bg-white border border-[#E2E8F0] rounded-lg flex items-center justify-between text-xs font-medium text-[#0F172A] cursor-pointer"
-        >
-          <span className="truncate pr-2">
-            目录 · 第{activeTopic.chapterId}章 {activeTopic.title}
-          </span>
-          <ChevronDown
-            className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${
-              mobileTocOpen ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
-        </button>
-      </div>
-
       {/* Main Split Workbench: Left Syllabus Index (340px) + Right Active Knowledge Sheet */}
-      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 pt-4 lg:pt-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 lg:gap-6 pt-1 lg:pt-6 items-start">
         {/* Left Navigation Tree */}
         <aside
           aria-label="章节与考点目录"
@@ -737,53 +791,53 @@ export function LearnWorkspace() {
           )}
         </aside>
 
-        {/* Right Structured Publication-Grade Knowledge Sheet */}
-        <article className="bg-white border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0] relative overflow-hidden">
+        {/* Right Structured Publication-Grade Knowledge Sheet (edge-to-edge on mobile to reclaim horizontal reading measure) */}
+        <article className="-mx-4 sm:mx-0 bg-white border-y sm:border border-[#E2E8F0] sm:rounded-lg divide-y divide-[#E2E8F0] relative overflow-hidden">
           <div
             aria-hidden="true"
             className="h-[2px] bg-[#0284C7] transition-[width] duration-150"
             style={{ width: `${readProgressPct}%` }}
           />
           {/* Header & Actions */}
-          <div className="p-6 sm:p-7 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="space-y-2.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#64748B]">
+          <div className="px-4 py-5 sm:p-7 space-y-4 sm:space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5 sm:gap-4">
+              <div className="space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] sm:text-xs text-[#64748B]">
                   <span className="font-mono text-[#1E3A8A] font-medium">
                     第{activeTopic.chapterId}章 · {activeTopic.phase}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{activeTopic.belts.map((b) => BELT_LABEL[b]).join(' / ')}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
+                  <span className="hidden sm:inline font-mono">
                     {activeTopic.gbSection ? `绿带手册 ${activeTopic.gbSection} / ` : ''}红皮书{' '}
                     {activeTopic.bbSection}
                   </span>
                   {activeTopic.caqRef && (
                     <>
-                      <span aria-hidden="true">·</span>
-                      <span>大纲：{activeTopic.caqRef}</span>
+                      <span aria-hidden="true" className="hidden sm:inline">·</span>
+                      <span className="hidden sm:inline">大纲：{activeTopic.caqRef}</span>
                     </>
                   )}
                   <span aria-hidden="true">·</span>
                   <span>认知：{activeTopic.cognitive}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">精读约 {readMinutes} 分钟</span>
+                  <span className="font-mono tabular-nums">约 {readMinutes} 分钟</span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] text-balance">
+                <h1 className="text-[19px] sm:text-2xl font-bold tracking-tight text-[#0F172A] leading-snug text-balance">
                   {activeTopic.title}
                 </h1>
-                <p className="text-[15px] text-[#334155] leading-relaxed max-w-[70ch]">
+                <p className="text-[14px] sm:text-[15px] text-[#334155] leading-[1.7] max-w-[70ch]">
                   {activeTopic.essence}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar sm:flex-wrap shrink-0">
                 <button
                   type="button"
                   aria-pressed={isBookmarked}
                   onClick={() => toggleTopicBookmark(activeTopic.id)}
-                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-medium rounded-md border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                     isBookmarked
                       ? 'bg-[#FFFBEB] border-[#D97706]/40 text-[#B45309]'
                       : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#94A3B8]'
@@ -798,7 +852,7 @@ export function LearnWorkspace() {
                 <button
                   type="button"
                   onClick={() => toggleTopicMastered(activeTopic.id)}
-                  className={`px-3.5 py-2 text-xs font-medium rounded-md border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                     isMastered
                       ? 'bg-[#ECFDF5] border-[#059669]/30 text-[#059669]'
                       : 'bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#1E3A8A]'
@@ -811,7 +865,7 @@ export function LearnWorkspace() {
                   type="button"
                   onClick={handleExportStudySheet}
                   data-testid="export-topic-md"
-                  className="px-3 py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#94A3B8] text-[#475569] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-white hover:border-[#94A3B8] text-[#475569] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   导出讲义
@@ -819,73 +873,78 @@ export function LearnWorkspace() {
                 <button
                   type="button"
                   onClick={() => launchExam('chapter_drill', activeTopic.chapterId)}
-                  className="px-3.5 py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   本章专项练
                 </button>
               </div>
             </div>
 
-            {/* Editorial Anchor Strip + Reading Depth Mode Switch */}
+            {/* Editorial Anchor Strip (single-line scroll on mobile) + Reading Depth Mode Switch */}
             {deepDive && (
-              <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-3.5 sm:pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <nav
                   aria-label="考点精读目录"
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#475569]"
+                  className="flex items-center gap-x-4 overflow-x-auto no-scrollbar text-xs text-[#475569] py-0.5"
                 >
-                  {readingMode === 'deep' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => scrollToSection('sec-origin')}
-                        className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        来龙去脉
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => scrollToSection('sec-principles')}
-                        className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        核心原理
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('sec-aha')}
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    核心直觉
+                  </button>
                   <button
                     type="button"
                     onClick={() => scrollToSection('sec-visual')}
-                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     图解原理
                   </button>
                   <button
                     type="button"
                     onClick={() => scrollToSection('sec-formulas')}
-                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     公式与实操
                   </button>
                   {readingMode === 'deep' && (
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection('sec-walkthrough')}
-                      className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      分步演算
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection('sec-origin', 'origin')}
+                        className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        来龙去脉
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection('sec-principles', 'principles')}
+                        className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        核心原理
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection('sec-walkthrough')}
+                        className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        分步演算
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"
                     onClick={() => scrollToSection('sec-criteria')}
-                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     判据与案例
                   </button>
                   {readingMode === 'deep' && (
                     <button
                       type="button"
-                      onClick={() => scrollToSection('sec-connections')}
-                      className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                      onClick={() => scrollToSection('sec-connections', 'connections')}
+                      className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       知识脉络
                     </button>
@@ -893,7 +952,7 @@ export function LearnWorkspace() {
                   <button
                     type="button"
                     onClick={() => scrollToSection('sec-quiz')}
-                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+                    className="hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     真题检验
                   </button>
@@ -902,7 +961,7 @@ export function LearnWorkspace() {
                 <div
                   role="group"
                   aria-label="阅读深度模式"
-                  className="inline-flex items-center p-0.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-xs shrink-0"
+                  className="inline-flex items-center self-start sm:self-auto p-0.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-xs shrink-0"
                 >
                   <button
                     type="button"
@@ -934,73 +993,145 @@ export function LearnWorkspace() {
             )}
           </div>
 
-          {/* 01. Origin Story (Deep Mode) */}
-          {deepDive && readingMode === 'deep' && (
-            <section id="sec-origin" className="p-6 sm:p-7 space-y-3 scroll-mt-20">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">01</span>
-                <h2 className="text-base font-bold text-[#0F172A]">来龙去脉</h2>
-              </div>
-              <p className="text-[15px] text-[#1E293B] leading-[1.85] max-w-[70ch]">
-                {deepDive.originStory}
-              </p>
-            </section>
-          )}
-
-          {/* 02. First-Principles Deep Explanation + Aha Insight */}
+          {/* High-Retention Anchor: Aha Insight leads immediately before long text */}
           {deepDive && (
-            <section id="sec-principles" className="p-6 sm:p-7 space-y-6 scroll-mt-20">
-              {readingMode === 'deep' && (
-                <>
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">02</span>
-                    <h2 className="text-base font-bold text-[#0F172A]">核心原理</h2>
-                  </div>
-
-                  <div className="space-y-6 max-w-[70ch]">
-                    {deepDive.principles.map((item, idx) => (
-                      <div key={idx} className="space-y-2">
-                        <h3 className="text-[15px] font-semibold text-[#0F172A] flex items-baseline gap-2">
-                          <span className="font-mono text-xs text-[#64748B] tabular-nums shrink-0">
-                            2.{idx + 1}
-                          </span>
-                          <span>{item.heading}</span>
-                        </h3>
-                        <p className="text-[15px] text-[#1E293B] leading-[1.85]">{item.body}</p>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {/* Aha Insight Box (Visible in both Deep & Compact modes — high-retention anchor) */}
+            <section id="sec-aha" className="px-4 py-4 sm:p-7 scroll-mt-24">
               <div
-                className="p-5 bg-[#F0F9FF] border border-[#BAE6FD] rounded-lg space-y-1.5 max-w-[72ch]"
+                className="p-4 sm:p-5 bg-[#F0F9FF] border border-[#BAE6FD] rounded-lg space-y-2 max-w-[72ch]"
                 data-testid="topic-aha-insight"
               >
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#0369A1]">
                   <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>豁然开朗 · 核心直觉</span>
                 </div>
-                <div className="text-[15px] font-bold text-[#0F172A] leading-snug">
+                <div className="text-[14.5px] sm:text-[15px] font-bold text-[#0F172A] leading-snug">
                   {deepDive.ahaInsight.headline}
                 </div>
-                <p className="text-sm text-[#334155] leading-[1.8]">
-                  {deepDive.ahaInsight.explanation}
-                </p>
+                <ReadableProse text={deepDive.ahaInsight.explanation} compact />
               </div>
             </section>
           )}
 
-          {/* Visual Intuition Diagram (Rendered for all 50 syllabus topics) */}
-          <section id="sec-visual" className="p-6 sm:p-7 scroll-mt-20">
+          {/* Visual Intuition Diagram (Rendered for all 50 syllabus topics right up front) */}
+          <section id="sec-visual" className="px-4 py-5 sm:p-7 scroll-mt-24">
             <TopicVisualDiagram topicId={activeTopic.id} />
           </section>
 
+          {/* 01. Origin Story (Deep Mode — collapsed with teaser on mobile, expanded on desktop) */}
+          {deepDive && readingMode === 'deep' && (
+            <section id="sec-origin" className="px-4 py-4 sm:p-7 space-y-3 scroll-mt-24">
+              <button
+                type="button"
+                aria-expanded={Boolean(mobileExpanded.origin)}
+                onClick={() => toggleMobileSection('origin')}
+                className="lg:hidden w-full text-left flex items-center justify-between gap-3 py-1 cursor-pointer"
+                data-testid="mobile-toggle-origin"
+              >
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">01</span>
+                  <h2 className="text-[15px] font-bold text-[#0F172A]">来龙去脉</h2>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] shrink-0">
+                  {mobileExpanded.origin ? '收起' : '展开精读'}
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${
+                      mobileExpanded.origin ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              <div className="hidden lg:flex items-baseline gap-2.5">
+                <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">01</span>
+                <h2 className="text-base font-bold text-[#0F172A]">来龙去脉</h2>
+              </div>
+
+              {!mobileExpanded.origin && (
+                <p className="lg:hidden text-[13.5px] text-[#64748B] leading-relaxed line-clamp-2">
+                  {buildSectionPreview(deepDive.originStory, 82)}
+                </p>
+              )}
+
+              <div className={mobileExpanded.origin ? 'block' : 'hidden lg:block'}>
+                <ReadableProse text={deepDive.originStory} />
+              </div>
+            </section>
+          )}
+
+          {/* 02. First-Principles Deep Explanation (collapsed with sub-topic preview on mobile, expanded on desktop) */}
+          {deepDive && readingMode === 'deep' && (
+            <section id="sec-principles" className="px-4 py-4 sm:p-7 space-y-4 sm:space-y-6 scroll-mt-24">
+              <button
+                type="button"
+                aria-expanded={Boolean(mobileExpanded.principles)}
+                onClick={() => toggleMobileSection('principles')}
+                className="lg:hidden w-full text-left flex items-center justify-between gap-3 py-1 cursor-pointer"
+                data-testid="mobile-toggle-principles"
+              >
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">02</span>
+                  <h2 className="text-[15px] font-bold text-[#0F172A]">核心原理</h2>
+                  <span className="text-xs text-[#64748B] font-mono tabular-nums">
+                    {deepDive.principles.length} 节
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] shrink-0">
+                  {mobileExpanded.principles ? '收起' : '展开详述'}
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${
+                      mobileExpanded.principles ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              <div className="hidden lg:flex items-baseline gap-2.5">
+                <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">02</span>
+                <h2 className="text-base font-bold text-[#0F172A]">核心原理</h2>
+              </div>
+
+              {!mobileExpanded.principles && (
+                <ul className="lg:hidden space-y-1.5 text-[13px] text-[#475569]">
+                  {deepDive.principles.map((item, idx) => (
+                    <li key={idx} className="flex items-baseline gap-2">
+                      <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">
+                        2.{idx + 1}
+                      </span>
+                      <span className="truncate">{item.heading}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div
+                className={`${
+                  mobileExpanded.principles ? 'block' : 'hidden lg:block'
+                } space-y-5 sm:space-y-6 max-w-[70ch]`}
+              >
+                {deepDive.principles.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className={`space-y-2 ${idx > 0 ? 'pt-4 border-t border-[#F1F5F9]' : ''}`}
+                  >
+                    <h3 className="text-[14.5px] sm:text-[15px] font-semibold text-[#0F172A] flex items-baseline gap-2 leading-snug">
+                      <span className="font-mono text-xs text-[#64748B] tabular-nums shrink-0">
+                        2.{idx + 1}
+                      </span>
+                      <span>{item.heading}</span>
+                    </h3>
+                    <ReadableProse text={item.body} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Formulas + Linked Lab Action + Optional Embedded Micro-Simulator */}
-          <section id="sec-formulas" className="p-6 sm:p-7 bg-[#F8FAFC]/60 space-y-4 scroll-mt-20">
+          <section id="sec-formulas" className="px-4 py-5 sm:p-7 bg-[#F8FAFC]/60 space-y-4 scroll-mt-24">
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
                 <h2 className="text-xs font-semibold text-[#64748B]">核心公式与数理判据</h2>
                 {activeTopic.linkedLab && (
                   <button
@@ -1024,57 +1155,63 @@ export function LearnWorkspace() {
             <TopicMicroSimulator topicId={activeTopic.id} />
           </section>
 
-          {/* 03. Complete Step-by-Step Worked Walkthrough (Deep Mode) */}
+          {/* 03. Complete Step-by-Step Worked Walkthrough (Deep Mode — structured calculation lines) */}
           {deepDive && readingMode === 'deep' && (
             <section
               id="sec-walkthrough"
-              className="p-6 sm:p-7 space-y-4 scroll-mt-20"
+              className="px-4 py-5 sm:p-7 space-y-4 scroll-mt-24"
               data-testid="topic-worked-example"
             >
               <div className="flex items-baseline gap-2.5">
                 <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">03</span>
-                <h2 className="text-base font-bold text-[#0F172A]">
+                <h2 className="text-[15px] sm:text-base font-bold text-[#0F172A] leading-snug">
                   {deepDive.workedExample.title}
                 </h2>
               </div>
 
-              <div className="p-4 bg-[#F8FAFC] rounded-md text-sm text-[#334155] leading-[1.8] max-w-[72ch]">
-                <span className="font-semibold text-[#0F172A] mr-1.5">演算情境：</span>
-                {deepDive.workedExample.scenario}
+              <div className="px-3.5 py-3 sm:p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md space-y-1.5 max-w-[72ch]">
+                <div className="text-xs font-semibold text-[#475569]">演算情境</div>
+                <ReadableProse text={deepDive.workedExample.scenario} compact />
               </div>
 
-              <ol className="space-y-3.5 max-w-[72ch]">
+              <ol className="space-y-4 max-w-[72ch]">
                 {deepDive.workedExample.steps.map((st, idx) => (
                   <li
                     key={idx}
-                    className="grid grid-cols-1 sm:grid-cols-[28px_1fr] gap-2 sm:gap-3 items-start pb-3.5 border-b border-[#F1F5F9] last:border-b-0 last:pb-0"
+                    className="space-y-2 pb-4 border-b border-[#F1F5F9] last:border-b-0 last:pb-0"
                   >
-                    <span className="font-mono text-xs font-bold text-[#1E3A8A] tabular-nums pt-0.5">
-                      0{idx + 1}
-                    </span>
-                    <div className="space-y-1">
-                      <div className="text-sm font-semibold text-[#0F172A]">{st.step}</div>
-                      <p className="text-sm text-[#334155] leading-[1.8] tabular-nums">
-                        {st.detail}
-                      </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-xs font-bold text-[#1E3A8A] tabular-nums shrink-0">
+                        0{idx + 1}
+                      </span>
+                      <div className="text-[14px] sm:text-[14.5px] font-semibold text-[#0F172A] leading-snug">
+                        {st.step}
+                      </div>
+                    </div>
+                    <div className="pl-0 sm:pl-6">
+                      <WorkedStepDetail text={st.detail} />
                     </div>
                   </li>
                 ))}
               </ol>
 
-              <div className="p-4 bg-[#ECFDF5]/70 rounded-md text-sm text-[#065F46] leading-[1.75] max-w-[72ch]">
-                <span className="font-semibold mr-1.5">结论：</span>
-                {deepDive.workedExample.conclusion}
+              <div className="px-3.5 py-3 sm:p-4 bg-[#ECFDF5]/70 border border-[#A7F3D0]/70 rounded-md space-y-1 max-w-[72ch]">
+                <div className="text-xs font-semibold text-[#065F46]">结论</div>
+                <ReadableProse
+                  text={deepDive.workedExample.conclusion}
+                  compact
+                  className="[&_p]:text-[#065F46]"
+                />
               </div>
             </section>
           )}
 
           {/* 04. Decision Criteria / Minitab Output Table & Industrial Case Study */}
-          <section id="sec-criteria" className="p-6 sm:p-7 space-y-6 scroll-mt-20">
+          <section id="sec-criteria" className="px-4 py-5 sm:p-7 space-y-6 scroll-mt-24">
             <div>
               <div className="flex items-baseline gap-2.5 mb-3">
                 <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">04</span>
-                <h2 className="text-base font-bold text-[#0F172A]">
+                <h2 className="text-[15px] sm:text-base font-bold text-[#0F172A]">
                   {activeTopic.decisionCriteria.caption}
                 </h2>
               </div>
@@ -1110,8 +1247,8 @@ export function LearnWorkspace() {
             </div>
 
             {/* Real-World Industrial Case Study */}
-            <div className="pt-5 border-t border-[#E2E8F0]">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+            <div className="pt-5 border-t border-[#E2E8F0] space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-xs font-semibold text-[#64748B]">
                   行业标杆案例 · {activeTopic.caseStudy.industry}
                 </h3>
@@ -1123,14 +1260,12 @@ export function LearnWorkspace() {
                   </span>
                 </div>
               </div>
-              <div className="text-[15px] font-semibold text-[#0F172A] mb-1.5">
+              <div className="text-[14.5px] sm:text-[15px] font-semibold text-[#0F172A] leading-snug">
                 {activeTopic.caseStudy.title}
               </div>
-              <p className="text-sm text-[#334155] leading-[1.8] max-w-[70ch]">
-                {activeTopic.caseStudy.context}
-              </p>
+              <ReadableProse text={activeTopic.caseStudy.context} compact />
               {activeTopic.caseStudy.dataTable && (
-                <div className="mt-4 overflow-x-auto border border-[#E2E8F0] rounded-md">
+                <div className="mt-3 overflow-x-auto border border-[#E2E8F0] rounded-md">
                   <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
                     <thead>
                       <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569]">
@@ -1158,48 +1293,76 @@ export function LearnWorkspace() {
             </div>
           </section>
 
-          {/* 05. Upstream / Downstream DMAIC Knowledge Connections & Contrast (flat hairline layout) */}
+          {/* 05. Upstream / Downstream DMAIC Knowledge Connections & Contrast (collapsible on mobile) */}
           {deepDive && readingMode === 'deep' && (
-            <section id="sec-connections" className="p-6 sm:p-7 space-y-5 scroll-mt-20">
-              <div className="flex items-baseline gap-2.5">
+            <section id="sec-connections" className="px-4 py-4 sm:p-7 space-y-4 sm:space-y-5 scroll-mt-24">
+              <button
+                type="button"
+                aria-expanded={Boolean(mobileExpanded.connections)}
+                onClick={() => toggleMobileSection('connections')}
+                className="lg:hidden w-full text-left flex items-center justify-between gap-3 py-1 cursor-pointer"
+                data-testid="mobile-toggle-connections"
+              >
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">05</span>
+                  <h2 className="text-[15px] font-bold text-[#0F172A]">知识脉络与辨析</h2>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] shrink-0">
+                  {mobileExpanded.connections ? '收起' : '展开'}
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${
+                      mobileExpanded.connections ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              <div className="hidden lg:flex items-baseline gap-2.5">
                 <span className="font-mono text-xs font-bold text-[#0284C7] tabular-nums">05</span>
                 <h2 className="text-base font-bold text-[#0F172A]">知识脉络与辨析</h2>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-0 md:divide-x md:divide-[#E2E8F0]">
-                <div className="md:pr-6 space-y-1.5">
-                  <div className="text-xs font-semibold text-[#1E3A8A]">承上</div>
-                  <p className="text-sm text-[#334155] leading-[1.8]">
-                    {deepDive.connections.upstream}
-                  </p>
-                </div>
-                <div className="md:pl-6 space-y-1.5">
-                  <div className="text-xs font-semibold text-[#0284C7]">启下</div>
-                  <p className="text-sm text-[#334155] leading-[1.8]">
-                    {deepDive.connections.downstream}
-                  </p>
-                </div>
-              </div>
-              {deepDive.connections.contrast && (
-                <div className="pt-4 border-t border-[#E2E8F0] space-y-1.5 max-w-[72ch]">
-                  <div className="text-xs font-semibold text-[#475569]">易混概念辨析</div>
-                  <p className="text-sm text-[#1E293B] leading-[1.8]">
-                    {deepDive.connections.contrast}
-                  </p>
-                </div>
+
+              {!mobileExpanded.connections && (
+                <p className="lg:hidden text-[13px] text-[#64748B] leading-relaxed line-clamp-2">
+                  {buildSectionPreview(
+                    deepDive.connections.contrast ?? deepDive.connections.downstream,
+                    80,
+                  )}
+                </p>
               )}
+
+              <div className={`${mobileExpanded.connections ? 'block' : 'hidden lg:block'} space-y-4`}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-0 md:divide-x md:divide-[#E2E8F0]">
+                  <div className="md:pr-6 space-y-1.5">
+                    <div className="text-xs font-semibold text-[#1E3A8A]">承上</div>
+                    <ReadableProse text={deepDive.connections.upstream} compact />
+                  </div>
+                  <div className="md:pl-6 space-y-1.5">
+                    <div className="text-xs font-semibold text-[#0284C7]">启下</div>
+                    <ReadableProse text={deepDive.connections.downstream} compact />
+                  </div>
+                </div>
+                {deepDive.connections.contrast && (
+                  <div className="pt-4 border-t border-[#E2E8F0] space-y-1.5 max-w-[72ch]">
+                    <div className="text-xs font-semibold text-[#475569]">易混概念辨析</div>
+                    <ReadableProse text={deepDive.connections.contrast} compact />
+                  </div>
+                )}
+              </div>
             </section>
           )}
 
           {/* CAQ Exam Traps */}
-          <div className="p-6 sm:p-7 bg-[#F8FAFC]/40">
+          <div className="px-4 py-5 sm:p-7 bg-[#F8FAFC]/40">
             <h2 className="text-xs font-semibold text-[#64748B] mb-3">高频易错点</h2>
-            <ul className="space-y-2.5 max-w-[72ch]">
+            <ul className="space-y-3 max-w-[72ch]">
               {activeTopic.examTraps.map((trap, idx) => (
                 <li
                   key={idx}
-                  className="text-sm text-[#0F172A] leading-[1.75] flex items-start gap-2.5"
+                  className="text-[13.5px] sm:text-sm text-[#0F172A] leading-[1.72] flex items-start gap-2.5"
                 >
-                  <span className="font-mono text-xs text-[#D97706] font-semibold shrink-0 mt-1 tabular-nums">
+                  <span className="font-mono text-xs text-[#D97706] font-semibold shrink-0 mt-0.5 tabular-nums">
                     0{idx + 1}
                   </span>
                   <span>{trap}</span>
@@ -1210,7 +1373,7 @@ export function LearnWorkspace() {
 
           {/* Embedded CAQ Micro-Quiz */}
           {activeQuizQ && (
-            <div id="sec-quiz" className="p-6 sm:p-7 space-y-4 scroll-mt-20" data-testid="topic-micro-quiz">
+            <div id="sec-quiz" className="px-4 py-5 sm:p-7 space-y-4 scroll-mt-24" data-testid="topic-micro-quiz">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-xs font-semibold text-[#1E3A8A]">随堂真题</h2>
@@ -1345,16 +1508,16 @@ export function LearnWorkspace() {
               </div>
 
               {activeQuizDone && (
-                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md text-xs text-[#334155] leading-relaxed">
-                  <span className="font-semibold text-[#0F172A] mr-1.5">深度解析：</span>
-                  {activeQuizQ.explanation}
+                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md space-y-1.5">
+                  <div className="text-xs font-semibold text-[#0F172A]">深度解析</div>
+                  <ReadableProse text={activeQuizQ.explanation} compact />
                 </div>
               )}
             </div>
           )}
 
           {/* Personal Topic Note (on-demand disclosure unless already written) */}
-          <div className="px-6 py-4">
+          <div className="px-4 sm:px-6 py-4">
             {!(noteExpanded || Boolean(state.topicNotes[activeTopic.id]?.trim())) ? (
               <button
                 type="button"
@@ -1385,7 +1548,7 @@ export function LearnWorkspace() {
           </div>
 
           {/* Prev / Next Topic Footer Stepper */}
-          <div className="px-6 py-4 bg-[#F8FAFC]/60 flex items-center justify-between gap-4">
+          <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC]/60 flex items-center justify-between gap-4">
             {prevTopic ? (
               <button
                 type="button"
