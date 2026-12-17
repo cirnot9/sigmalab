@@ -26,6 +26,7 @@ import {
   calculatePowerSampleSize,
 } from '../engine/statistics';
 import { useLearner } from '../store/LearnerContext';
+import { FormulaBlockList } from './FormulaBlockList';
 import type { BeltLevel, CatalogView } from '../types';
 
 const CATALOG_VIEWS: { id: CatalogView; label: string }[] = [
@@ -701,6 +702,12 @@ export function LearnWorkspace() {
                     {activeTopic.gbSection ? `绿带手册 ${activeTopic.gbSection} / ` : ''}红皮书{' '}
                     {activeTopic.bbSection}
                   </span>
+                  {activeTopic.caqRef && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>大纲：{activeTopic.caqRef}</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>认知：{activeTopic.cognitive}</span>
                   <span aria-hidden="true">·</span>
@@ -930,16 +937,10 @@ export function LearnWorkspace() {
                   </button>
                 )}
               </div>
-              <div className="space-y-2">
-                {activeTopic.formulas.map((formula, idx) => (
-                  <div
-                    key={idx}
-                    className="px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-md font-mono text-xs sm:text-[13px] text-[#0F172A] leading-relaxed overflow-x-auto"
-                  >
-                    {formula}
-                  </div>
-                ))}
-              </div>
+              <FormulaBlockList
+                topicId={activeTopic.id}
+                fallbackFormulas={activeTopic.formulas}
+              />
             </div>
 
             <TopicMicroSimulator topicId={activeTopic.id} />

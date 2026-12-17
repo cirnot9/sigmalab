@@ -530,11 +530,14 @@ export function ExamWorkspace() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-white border border-[#E2E8F0] rounded-lg p-6 flex flex-col justify-between gap-6">
             <div className="space-y-3">
-              <h1 className="text-xl font-bold text-[#0F172A]">绿带全真模考</h1>
+              <div className="flex items-baseline justify-between gap-2">
+                <h1 className="text-xl font-bold text-[#0F172A]">绿带全真模考</h1>
+                <span className="text-xs font-mono text-[#64748B] tabular-nums">题库 {gbCount} 题</span>
+              </div>
               <div className="grid grid-cols-4 gap-3 pt-3 border-t border-[#E2E8F0] font-mono tabular-nums">
                 <div>
-                  <div className="text-xs text-[#64748B]">题量</div>
-                  <div className="text-sm font-semibold text-[#0F172A] mt-0.5">{gbCount} 题</div>
+                  <div className="text-xs text-[#64748B]">每卷抽题</div>
+                  <div className="text-sm font-semibold text-[#0F172A] mt-0.5">85 题</div>
                 </div>
                 <div>
                   <div className="text-xs text-[#64748B]">满分/及格</div>
@@ -545,8 +548,8 @@ export function ExamWorkspace() {
                   <div className="text-sm font-semibold text-[#0F172A] mt-0.5">150 分钟</div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#64748B]">多选判分</div>
-                  <div className="text-sm font-semibold text-[#DC2626] mt-0.5">全对得分</div>
+                  <div className="text-xs text-[#64748B]">题型配比</div>
+                  <div className="text-sm font-semibold text-[#DC2626] mt-0.5">70单+15多</div>
                 </div>
               </div>
             </div>
@@ -561,11 +564,14 @@ export function ExamWorkspace() {
 
           <div className="bg-white border border-[#E2E8F0] rounded-lg p-6 flex flex-col justify-between gap-6">
             <div className="space-y-3">
-              <h2 className="text-xl font-bold text-[#0F172A]">黑带全真模考</h2>
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-xl font-bold text-[#0F172A]">黑带全真模考</h2>
+                <span className="text-xs font-mono text-[#64748B] tabular-nums">题库 {bbCount} 题</span>
+              </div>
               <div className="grid grid-cols-4 gap-3 pt-3 border-t border-[#E2E8F0] font-mono tabular-nums">
                 <div>
-                  <div className="text-xs text-[#64748B]">题量</div>
-                  <div className="text-sm font-semibold text-[#0F172A] mt-0.5">{bbCount} 题</div>
+                  <div className="text-xs text-[#64748B]">每卷抽题</div>
+                  <div className="text-sm font-semibold text-[#0F172A] mt-0.5">100 题</div>
                 </div>
                 <div>
                   <div className="text-xs text-[#64748B]">满分/及格</div>
@@ -576,8 +582,8 @@ export function ExamWorkspace() {
                   <div className="text-sm font-semibold text-[#0F172A] mt-0.5">180 分钟</div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#64748B]">多选判分</div>
-                  <div className="text-sm font-semibold text-[#DC2626] mt-0.5">全对得分</div>
+                  <div className="text-xs text-[#64748B]">题型配比</div>
+                  <div className="text-sm font-semibold text-[#DC2626] mt-0.5">80单+20多</div>
                 </div>
               </div>
             </div>
@@ -636,7 +642,7 @@ export function ExamWorkspace() {
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#0F172A]">薄弱考点专项</h3>
                 <span className="text-xs font-mono text-[#64748B] tabular-nums">
-                  {activeMistakes > 0 ? `${activeMistakes} 道错题` : '18 题'}
+                  {activeMistakes > 0 ? `${activeMistakes} 道错题` : '20 题'}
                 </span>
               </div>
               <p className="text-xs text-[#64748B] leading-relaxed">

@@ -323,7 +323,7 @@ export function HomeWorkspace() {
             onClick={() => setActiveTab('learn')}
             className="text-xs font-medium text-[#1E3A8A] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
-            全部 39 个考点
+            全部 {SYLLABUS_TOPICS.length} 个考点
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>

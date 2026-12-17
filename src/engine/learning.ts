@@ -129,11 +129,70 @@ export function projectCatalog(
   return projections;
 }
 
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /**
- * Generates an exam paper calibrated to CAQ rules:
- * - Green Belt full mock: 100 pts total, 60 pts passing (scaled proportionally from GB bank)
- * - Black Belt full mock: 120 pts total, 80 pts passing (scaled proportionally from BB bank)
- * - Chapter drill: targeted questions for a specific chapter
+ * Stratified random sampling across chapters so every generated mock paper
+ * spans all syllabus chapters proportionally while delivering fresh combinations.
+ */
+function sampleStratifiedByChapter(pool: ExamQuestion[], count: number): ExamQuestion[] {
+  if (pool.length <= count) return shuffleArray(pool);
+  const byChapter = new Map<number, ExamQuestion[]>();
+  for (const q of pool) {
+    const bucket = byChapter.get(q.chapterId) ?? [];
+    bucket.push(q);
+    byChapter.set(q.chapterId, bucket);
+  }
+  const buckets = Array.from(byChapter.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([, list]) => shuffleArray(list));
+
+  const picked: ExamQuestion[] = [];
+  const leftovers: ExamQuestion[] = [];
+
+  // Proportional Hamilton allocation per chapter bucket
+  const total = pool.length;
+  const allocations = buckets.map((b, idx) => {
+    const ideal = (b.length / total) * count;
+    const base = Math.min(b.length, Math.floor(ideal));
+    return { idx, take: base, rem: ideal - base, max: b.length };
+  });
+
+  let allocated = allocations.reduce((s, a) => s + a.take, 0);
+  const byRem = [...allocations].sort((a, b) => b.rem - a.rem);
+  for (const a of byRem) {
+    if (allocated >= count) break;
+    if (a.take < a.max) {
+      a.take += 1;
+      allocated += 1;
+    }
+  }
+
+  for (const a of allocations) {
+    const bucket = buckets[a.idx];
+    picked.push(...bucket.slice(0, a.take));
+    leftovers.push(...bucket.slice(a.take));
+  }
+
+  if (picked.length < count && leftovers.length > 0) {
+    picked.push(...shuffleArray(leftovers).slice(0, count - picked.length));
+  }
+
+  return shuffleArray(picked);
+}
+
+/**
+ * Generates an exam paper calibrated to official CAQ rules:
+ * - Green Belt full mock: 70 single (1 pt) + 15 multiple (2 pts) = 85 Qs / 100 pts, 60 passing, 150 min
+ * - Black Belt full mock: 80 single (1 pt) + 20 multiple (2 pts) = 100 Qs / 120 pts, 80 passing, 180 min
+ * - Small fixture banks gracefully fall back to Hamilton apportionment for deterministic exact totals.
  */
 export function generateExamPaper(
   bank: ExamQuestion[],
@@ -151,7 +210,8 @@ export function generateExamPaper(
   label: string;
 } {
   if (mode === 'chapter_drill' && chapterId !== undefined) {
-    const matched = bank.filter((q) => q.chapterId === chapterId);
+    const allMatched = bank.filter((q) => q.chapterId === chapterId);
+    const matched = allMatched.length > 25 ? shuffleArray(allMatched).slice(0, 25) : shuffleArray(allMatched);
     const totalPoints = matched.reduce((acc, q) => acc + q.points, 0);
     return {
       questions: matched,
@@ -163,7 +223,8 @@ export function generateExamPaper(
   }
 
   if (mode === 'minitab_drill') {
-    const matched = bank.filter((q) => Boolean(q.dataTable));
+    const allMatched = bank.filter((q) => Boolean(q.dataTable));
+    const matched = allMatched.length > 20 ? shuffleArray(allMatched).slice(0, 20) : shuffleArray(allMatched);
     const totalPoints = matched.reduce((acc, q) => acc + q.points, 0);
     return {
       questions: matched,
@@ -175,7 +236,8 @@ export function generateExamPaper(
   }
 
   if (mode === 'multi_drill') {
-    const matched = bank.filter((q) => q.type === 'multiple');
+    const allMatched = bank.filter((q) => q.type === 'multiple');
+    const matched = allMatched.length > 25 ? shuffleArray(allMatched).slice(0, 25) : shuffleArray(allMatched);
     const totalPoints = matched.reduce((acc, q) => acc + q.points, 0);
     return {
       questions: matched,
@@ -196,10 +258,10 @@ export function generateExamPaper(
       if (!masteredSet.has(q.topicId)) weight += 4;
       if (q.dataTable) weight += 2;
       if (q.type === 'multiple') weight += 1;
-      return { q, weight };
+      return { q, weight, tie: Math.random() };
     });
-    scored.sort((a, b) => b.weight - a.weight);
-    const selected = scored.slice(0, Math.min(18, scored.length)).map((s) => s.q);
+    scored.sort((a, b) => (b.weight !== a.weight ? b.weight - a.weight : b.tie - a.tie));
+    const selected = scored.slice(0, Math.min(20, scored.length)).map((s) => s.q);
     const totalPoints = selected.reduce((acc, q) => acc + q.points, 0);
     return {
       questions: selected,
@@ -214,14 +276,38 @@ export function generateExamPaper(
   const targetTotal = cert === 'black' ? 120 : 100;
   const passingScore = cert === 'black' ? 80 : 60;
   const timeLimitSec = cert === 'black' ? 180 * 60 : 150 * 60;
+  const label = cert === 'black' ? '中质协六西格玛黑带全真模考' : '中质协六西格玛绿带全真模考';
 
   const filtered = bank.filter((q) => q.certification === cert);
-  // Single choice first, then multiple choice (mirrors CAQ CBT paper layout)
   const singles = filtered.filter((q) => q.type === 'single');
   const multiples = filtered.filter((q) => q.type === 'multiple');
-  const ordered = [...singles, ...multiples];
 
-  // Calibrate points cleanly so paper sums exactly to 100 (GB) or 120 (BB)
+  // Authentic full CAQ stratified paper assembly when full pool is available:
+  // GB: 70 single (1 pt) + 15 multiple (2 pts) = 85 Qs / 100 pts (70% / 30% exact CAQ ratio)
+  // BB: 80 single (1 pt) + 20 multiple (2 pts) = 100 Qs / 120 pts (authentic CAQ 120-pt exam)
+  const targetSingle = cert === 'black' ? 80 : 70;
+  const targetMultiple = cert === 'black' ? 20 : 15;
+  if (singles.length >= targetSingle && multiples.length >= targetMultiple) {
+    const pickedSingles = sampleStratifiedByChapter(singles, targetSingle).map((q) => ({
+      ...q,
+      points: 1,
+    }));
+    const pickedMultiples = sampleStratifiedByChapter(multiples, targetMultiple).map((q) => ({
+      ...q,
+      points: 2,
+    }));
+    const questions = [...pickedSingles, ...pickedMultiples];
+    return {
+      questions,
+      totalPoints: targetTotal,
+      passingScore,
+      timeLimitSec,
+      label,
+    };
+  }
+
+  // Fallback for compact fixture banks (e.g., unit tests): Hamilton exact apportionment
+  const ordered = [...singles, ...multiples];
   const rawTotal = ordered.reduce((acc, q) => acc + q.points, 0);
   if (rawTotal === targetTotal || ordered.length === 0) {
     return {
@@ -229,12 +315,10 @@ export function generateExamPaper(
       totalPoints: rawTotal,
       passingScore,
       timeLimitSec,
-      label: cert === 'black' ? '中质协六西格玛黑带全真模考' : '中质协六西格玛绿带全真模考',
+      label,
     };
   }
 
-  // Hamilton (largest-remainder) apportionment so every mock paper sums
-  // EXACTLY to 100 (GB) or 120 (BB) with fair, uniform per-question weights.
   const scale = targetTotal / rawTotal;
   const items = ordered.map((q, idx) => {
     const ideal = Math.max(1, q.points * scale);
@@ -283,7 +367,7 @@ export function generateExamPaper(
     totalPoints: scaled.reduce((acc, q) => acc + q.points, 0),
     passingScore,
     timeLimitSec,
-    label: cert === 'black' ? '中质协六西格玛黑带全真模考' : '中质协六西格玛绿带全真模考',
+    label,
   };
 }
 

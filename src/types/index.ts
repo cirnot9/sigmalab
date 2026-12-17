@@ -25,7 +25,7 @@ export type ExamMode =
   | 'multi_drill'
   | 'weak_drill';
 
-export type CognitiveLevel = '记忆' | '理解' | '应用' | '分析' | '评估';
+export type CognitiveLevel = '了解' | '记忆' | '理解' | '应用' | '分析' | '综合' | '评估';
 
 export type QuestionType = 'single' | 'multiple';
 
@@ -37,6 +37,17 @@ export interface DataTableBlock {
   caption: string;
   headers: string[];
   rows: (string | number)[][];
+}
+
+export interface FormulaBlock {
+  /** 公式或准则名称 */
+  label: string;
+  /** 标准 LaTeX 数学公式（以 KaTeX displayMode 独立成块渲染） */
+  latex?: string;
+  /** 非代数类流程/框架步骤（按步骤节点展示，避免挤成一行） */
+  steps?: string[];
+  /** 公式符号说明或适用前提 */
+  note?: string;
 }
 
 export interface KnowledgeCase {
@@ -56,6 +67,7 @@ export interface KnowledgeUnit {
   gbSection?: string; // e.g. "4.4"
   bbChapterId: number; // 1..10 《六西格玛管理（第三版）》
   bbSection: string; // e.g. "5.5"
+  caqRef?: string; // Official CAQ syllabus section anchor (id=314 / id=315)
   title: string;
   phase: DmaicPhase;
   belts: BeltLevel[];

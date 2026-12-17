@@ -173,14 +173,15 @@ test('DMAIC radar and state import validation work deterministically', () => {
   assert.deepEqual(valid.masteredTopicIds, ['t_d1']);
 });
 
-test('canonical syllabus & 101-question CAQ bank invariants hold (10 chapters, all topics covered, 100/120 exact pts)', async () => {
+test('canonical 50-topic CAQ syllabus & 290-question bank invariants hold (10 chapters, >=3 Qs/topic, exact 100/120 stratified mocks)', async () => {
   const { SYLLABUS_TOPICS, TOPIC_MAP } = await import('../data/syllabus');
   const { QUESTION_BANK, QUESTION_MAP, QUESTIONS_BY_TOPIC } = await import('../data/questions');
   const { computeReadinessIndex, createInitialLearnerState, exportMistakesMarkdown } = await import(
     './learning'
   );
 
-  assert.ok(QUESTION_BANK.length >= 100, `Expected >=100 questions, got ${QUESTION_BANK.length}`);
+  assert.equal(SYLLABUS_TOPICS.length, 50);
+  assert.ok(QUESTION_BANK.length >= 285, `Expected >=285 questions, got ${QUESTION_BANK.length}`);
 
   // All 10 unified chapters present in syllabus & questions
   for (let ch = 1; ch <= 10; ch += 1) {
@@ -194,11 +195,12 @@ test('canonical syllabus & 101-question CAQ bank invariants hold (10 chapters, a
     );
   }
 
-  // Every syllabus topic has at least 1 linked CAQ question for Micro-Quiz
+  // Every syllabus topic has official caqRef and at least 3 linked CAQ questions
   for (const t of SYLLABUS_TOPICS) {
+    assert.ok(t.caqRef && t.caqRef.length >= 3, `Missing caqRef on topic ${t.id}`);
     assert.ok(
-      (QUESTIONS_BY_TOPIC[t.id]?.length ?? 0) >= 1,
-      `Topic ${t.id} (${t.title}) has no linked CAQ questions`,
+      (QUESTIONS_BY_TOPIC[t.id]?.length ?? 0) >= 3,
+      `Topic ${t.id} (${t.title}) has only ${QUESTIONS_BY_TOPIC[t.id]?.length ?? 0} linked CAQ questions`,
     );
   }
 
@@ -219,26 +221,34 @@ test('canonical syllabus & 101-question CAQ bank invariants hold (10 chapters, a
     assert.ok(q.correctAnswers.length >= 1);
   }
 
-  // Exact CAQ point totals even with expanded 101-question bank
+  // Exact stratified CAQ full mock papers:
+  // GB: 70 single (1pt) + 15 multiple (2pt) = 85 Qs / 100 pts
+  // BB: 80 single (1pt) + 20 multiple (2pt) = 100 Qs / 120 pts
   const gbPaper = generateExamPaper(QUESTION_BANK, 'mock_green');
+  assert.equal(gbPaper.questions.length, 85);
+  assert.equal(gbPaper.questions.filter((q) => q.type === 'single').length, 70);
+  assert.equal(gbPaper.questions.filter((q) => q.type === 'multiple').length, 15);
   assert.equal(gbPaper.totalPoints, 100);
   assert.equal(gbPaper.passingScore, 60);
 
   const bbPaper = generateExamPaper(QUESTION_BANK, 'mock_black');
+  assert.equal(bbPaper.questions.length, 100);
+  assert.equal(bbPaper.questions.filter((q) => q.type === 'single').length, 80);
+  assert.equal(bbPaper.questions.filter((q) => q.type === 'multiple').length, 20);
   assert.equal(bbPaper.totalPoints, 120);
   assert.equal(bbPaper.passingScore, 80);
 
-  // New specialized drill modes
+  // Specialized drill modes
   const minitabPaper = generateExamPaper(QUESTION_BANK, 'minitab_drill');
-  assert.ok(minitabPaper.questions.length >= 6);
+  assert.equal(minitabPaper.questions.length, 20);
   assert.ok(minitabPaper.questions.every((q) => Boolean(q.dataTable)));
 
   const multiPaper = generateExamPaper(QUESTION_BANK, 'multi_drill');
-  assert.ok(multiPaper.questions.length >= 15);
+  assert.equal(multiPaper.questions.length, 25);
   assert.ok(multiPaper.questions.every((q) => q.type === 'multiple'));
 
   const weakPaper = generateExamPaper(QUESTION_BANK, 'weak_drill');
-  assert.equal(weakPaper.questions.length, 18);
+  assert.equal(weakPaper.questions.length, 20);
 
   // Readiness Index deterministic bounds
   const freshState = createInitialLearnerState(SYLLABUS_TOPICS[0].id);
@@ -281,7 +291,7 @@ test('canonical syllabus & 101-question CAQ bank invariants hold (10 chapters, a
   assert.ok(importedWithCases.completedLabIds.includes('anova_regression'));
 });
 
-test('pre-launch zero-defect invariants: fair Hamilton exam weights, all deep-link presets, local date keys, and prototype-pollution hardening', async () => {
+test('pre-launch zero-defect invariants: stratified exam weights, all deep-link presets, local date keys, and prototype-pollution hardening', async () => {
   const { SYLLABUS_TOPICS } = await import('../data/syllabus');
   const { QUESTION_BANK } = await import('../data/questions');
   const { CAPSTONE_PROJECTS } = await import('../data/capstoneCases');
@@ -290,7 +300,7 @@ test('pre-launch zero-defect invariants: fair Hamilton exam weights, all deep-li
   );
   const { formatLocalDateKey } = await import('./learning');
 
-  // 1. Exact & uniform Hamilton exam scoring (no 12-pt tail bug or 129-pt overflow)
+  // 1. Exact & uniform stratified exam scoring across 15 randomized draws
   for (let run = 0; run < 15; run += 1) {
     const gb = generateExamPaper(QUESTION_BANK, 'mock_green');
     assert.equal(
@@ -298,7 +308,7 @@ test('pre-launch zero-defect invariants: fair Hamilton exam weights, all deep-li
       100,
     );
     assert.equal(gb.totalPoints, 100);
-    assert.ok(gb.questions.every((q) => q.points >= 1 && q.points <= 4));
+    assert.ok(gb.questions.every((q) => q.points >= 1 && q.points <= 2));
 
     const bb = generateExamPaper(QUESTION_BANK, 'mock_black');
     assert.equal(
@@ -306,7 +316,7 @@ test('pre-launch zero-defect invariants: fair Hamilton exam weights, all deep-li
       120,
     );
     assert.equal(bb.totalPoints, 120);
-    assert.ok(bb.questions.every((q) => q.points >= 1 && q.points <= 4));
+    assert.ok(bb.questions.every((q) => q.points >= 1 && q.points <= 2));
   }
 
   // 2. Every question in QUESTION_BANK has clean options, matching table widths, and valid answer counts
@@ -387,12 +397,12 @@ test('pre-launch zero-defect invariants: fair Hamilton exam weights, all deep-li
   assert.equal(Object.keys(polluted.mistakes).length, 0);
 });
 
-test('all 39 syllabus topics have publication-grade deep-dive monographs with complete structure', async () => {
+test('all 50 syllabus topics have publication-grade deep-dive monographs with complete structure', async () => {
   const { SYLLABUS_TOPICS } = await import('../data/syllabus');
   const { TOPIC_DEEP_DIVES, estimateReadingMinutes } = await import('../data/deepDiveIndex');
 
-  assert.equal(SYLLABUS_TOPICS.length, 39);
-  assert.equal(Object.keys(TOPIC_DEEP_DIVES).length, 39);
+  assert.equal(SYLLABUS_TOPICS.length, 50);
+  assert.equal(Object.keys(TOPIC_DEEP_DIVES).length, 50);
 
   for (const topic of SYLLABUS_TOPICS) {
     const dd = TOPIC_DEEP_DIVES[topic.id];
@@ -446,6 +456,61 @@ test('onboardingCompleted defaults false, persists explicitly, and auto-complete
   assert.ok(legacyEmpty);
   assert.equal(legacyEmpty.onboardingCompleted, false);
 });
+
+test('all 50 syllabus topics have valid standalone KaTeX formula blocks and GitHub docs have balanced $$ math blocks', async () => {
+  const fs = await import('node:fs');
+  const katexMod = await import('katex');
+  const katex = katexMod.default;
+  const { SYLLABUS_TOPICS } = await import('../data/syllabus');
+  const { TOPIC_FORMULA_BLOCKS } = await import('../data/formulaBlocks');
+
+  let latexCount = 0;
+  let stepChainCount = 0;
+
+  for (const topic of SYLLABUS_TOPICS) {
+    const blocks = TOPIC_FORMULA_BLOCKS[topic.id];
+    assert.ok(Array.isArray(blocks) && blocks.length >= 1, `Missing formula blocks for ${topic.id}`);
+    for (const block of blocks) {
+      assert.ok(block.label.trim().length >= 3, `Empty label on ${topic.id}`);
+      assert.ok(
+        Boolean(block.latex) || (Array.isArray(block.steps) && block.steps.length >= 2),
+        `Formula block must define latex or >=2 steps on ${topic.id}`,
+      );
+      if (block.latex) {
+        latexCount += 1;
+        assert.equal(
+          block.latex.includes('；'),
+          false,
+          `Chained semicolon found in LaTeX on ${topic.id}: ${block.latex}`,
+        );
+        const rendered = katex.renderToString(block.latex, {
+          displayMode: true,
+          throwOnError: true,
+          strict: false,
+        });
+        assert.ok(rendered.includes('katex-display'), `Expected display math output on ${topic.id}`);
+      }
+      if (block.steps) {
+        stepChainCount += 1;
+      }
+    }
+  }
+
+  assert.ok(latexCount >= 55, `Expected >=55 standalone LaTeX blocks, got ${latexCount}`);
+  assert.ok(stepChainCount >= 15, `Expected >=15 structured flow chains, got ${stepChainCount}`);
+
+  // Verify GitHub documentation files exist and have balanced $$ display math blocks
+  for (const docPath of ['README.md', 'docs/FORMULAS.md', 'docs/SYLLABUS.md']) {
+    assert.ok(fs.existsSync(docPath), `Missing documentation file: ${docPath}`);
+    const content = fs.readFileSync(docPath, 'utf8');
+    const fences = content.match(/^\$\$\s*$/gm) ?? [];
+    assert.equal(fences.length % 2, 0, `Unbalanced $$ display math blocks in ${docPath}`);
+    if (docPath !== 'docs/SYLLABUS.md') {
+      assert.ok(fences.length >= 10, `Expected rich $$ formula blocks in ${docPath}`);
+    }
+  }
+});
+
 
 
 

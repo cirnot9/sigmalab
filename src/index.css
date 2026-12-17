@@ -189,3 +189,21 @@ input[type="range"].eng-slider::-moz-range-thumb {
 .motion-ceremony {
   animation: ceremonyReveal 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* Standard KaTeX display formula blocks */
+.formula-katex .katex-display {
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: left;
+}
+
+.formula-katex .katex {
+  font-size: 1.04em;
+  color: #0F172A;
+}
+
+.formula-katex .katex .text {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+}
