@@ -1,0 +1,6 @@
+{
+  "name": "SigmaLab · 六西格玛交互学习与中质协认证平台",
+  "description": "面向白带至黑带全层级学习者的六西格玛精密交互学习与中质协（CAQ）绿带/黑带认证备考平台，涵盖39个双书大纲考点、七大实时数理交互实验室、端到端DMAIC工业实战沙盘、101道全真模拟考场与智能错题本。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
